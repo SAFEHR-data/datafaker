@@ -276,58 +276,10 @@ class ChoiceProposerFactory(ProposerFactory):
         src_table = column.table  # preserves schema for schema-qualified databases
         generators = []
         with engine.connect() as connection:
-            stmt_count = (
-                select(
-                    column.label("v"),
-                    func.count(column).label("f"),  # pylint: disable=E1102
-                )
-                .select_from(src_table)
-                .group_by(column)
-                .order_by(desc(func.count(column)))  # pylint: disable=E1102
-                .limit(MAXIMUM_CHOICES + 1)
-            )
-            results = connection.execute(stmt_count)
-            if results is not None and results.rowcount <= MAXIMUM_CHOICES:
-                vg = ValueGatherer(results, self.SUPPRESS_COUNT)
-                if vg.counts:
-                    generators += [
-                        ZipfChoiceProposer(
-                            column,
-                            vg.values,
-                            dialect=dialect,
-                        ),
-                        UniformChoiceProposer(
-                            column,
-                            vg.values,
-                            dialect=dialect,
-                        ),
-                        WeightedChoiceProposer(
-                            column,
-                            vg.cvs,
-                            dialect=dialect,
-                        ),
-                    ]
-                if vg.counts_not_suppressed:
-                    generators += [
-                        ZipfChoiceProposer(
-                            column,
-                            vg.values_not_suppressed,
-                            suppress_count=self.SUPPRESS_COUNT,
-                            dialect=dialect,
-                        ),
-                        UniformChoiceProposer(
-                            column,
-                            vg.values_not_suppressed,
-                            suppress_count=self.SUPPRESS_COUNT,
-                            dialect=dialect,
-                        ),
-                        WeightedChoiceProposer(
-                            column=column,
-                            values=vg.cvs_not_suppressed,
-                            suppress_count=self.SUPPRESS_COUNT,
-                            dialect=dialect,
-                        ),
-                    ]
+            # Run the sample first: it's cheap (bounded by SAMPLE_COUNT rows)
+            # and, if almost all-distinct, shows the exact query below would be
+            # both expensive and pointless (its result would be discarded since
+            # there would be more than MAXIMUM_CHOICES groups).
             inner = random_sample(
                 select(column.label("v")).select_from(src_table), self.SAMPLE_COUNT
             ).subquery("_inner")
@@ -341,8 +293,69 @@ class ChoiceProposerFactory(ProposerFactory):
                 .order_by(desc(func.count(inner.c.v)))  # pylint: disable=E1102
             )
             sampled_results = connection.execute(stmt_sample)
-            if sampled_results is not None:
-                vg = ValueGatherer(sampled_results, self.SUPPRESS_COUNT)
+            sampled_rows = (
+                list(sampled_results) if sampled_results is not None else None
+            )
+            sample_distinct_count = len(sampled_rows) if sampled_rows is not None else 0
+            skip_exact = sample_distinct_count >= (
+                self.SAMPLE_COUNT * self.EXACT_SKIP_SAMPLE_DISTINCT_RATIO
+            )
+
+            if not skip_exact:
+                stmt_count = (
+                    select(
+                        column.label("v"),
+                        func.count(column).label("f"),  # pylint: disable=E1102
+                    )
+                    .select_from(src_table)
+                    .group_by(column)
+                    .order_by(desc(func.count(column)))  # pylint: disable=E1102
+                    .limit(MAXIMUM_CHOICES + 1)
+                )
+                rows = connection.execute(stmt_count).fetchall()
+                if len(rows) <= MAXIMUM_CHOICES:
+                    vg = ValueGatherer(rows, self.SUPPRESS_COUNT)
+                    if vg.counts:
+                        generators += [
+                            ZipfChoiceProposer(
+                                column,
+                                vg.values,
+                                dialect=dialect,
+                            ),
+                            UniformChoiceProposer(
+                                column,
+                                vg.values,
+                                dialect=dialect,
+                            ),
+                            WeightedChoiceProposer(
+                                column,
+                                vg.cvs,
+                                dialect=dialect,
+                            ),
+                        ]
+                    if vg.counts_not_suppressed:
+                        generators += [
+                            ZipfChoiceProposer(
+                                column,
+                                vg.values_not_suppressed,
+                                suppress_count=self.SUPPRESS_COUNT,
+                                dialect=dialect,
+                            ),
+                            UniformChoiceProposer(
+                                column,
+                                vg.values_not_suppressed,
+                                suppress_count=self.SUPPRESS_COUNT,
+                                dialect=dialect,
+                            ),
+                            WeightedChoiceProposer(
+                                column=column,
+                                values=vg.cvs_not_suppressed,
+                                suppress_count=self.SUPPRESS_COUNT,
+                                dialect=dialect,
+                            ),
+                        ]
+            if sampled_rows is not None:
+                vg = ValueGatherer(sampled_rows, self.SUPPRESS_COUNT)
                 if vg.counts:
                     generators += [
                         ZipfChoiceProposer(
