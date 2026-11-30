@@ -13,7 +13,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: Check that tag and package versions match
         run: |
-          PYPROJECT_VERSION=$(awk '$0 == "[project]" { in_project = 1; next } /^\[/ { in_project = 0 } in_project && /^version = / { gsub(/"/, "", $3); print $3; exit }' pyproject.toml)
+          PYPROJECT_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])') 
           GITHUB_VERSION=${{ github.event.release.tag_name }}
           if [[ "$PYPROJECT_VERSION" != "$GITHUB_VERSION" ]]
           then
