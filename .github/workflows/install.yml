@@ -9,7 +9,7 @@ jobs:
   poetry-install:
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13"] # "3.14"
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -27,7 +27,7 @@ jobs:
   uv-install:
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13"] # "3.14"
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -43,7 +43,7 @@ jobs:
   pip-install:
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13"] # "3.14"
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
