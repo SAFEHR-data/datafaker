@@ -17,7 +17,7 @@ from pathlib import Path
 from subprocess import run
 from tempfile import mkdtemp, mkstemp
 from typing import Any, Iterable, Mapping
-from unittest import TestCase
+from unittest import SkipTest, TestCase
 
 import duckdb
 import parsy
@@ -914,8 +914,12 @@ class RequiresDBTestCase(
 
     @classmethod
     def setUpClass(cls) -> None:
+        super().setUpClass()
         cls.database_type.setup()
-        return super().setUpClass()
+        skip_msg = cls.database_type.skip()
+        if skip_msg:
+            raise SkipTest(skip_msg)
+        cls.database_type.setup()
 
     def setUp(self) -> None:
         super().setUp()
