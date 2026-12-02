@@ -13,10 +13,8 @@ class PrivacyEvaluatorsUnitTests(DatafakerTestCase):
         super().setUp()
         self.measure = KAnonymity(quasi_identifiers=["age", "gender"])
 
-    def tearDown(self) -> None:
-        super().tearDown()
-
     def test_k_anonymity_unique(self) -> None:
+        """Test k-anonymity with one unque record (should return 1)."""
         data = pandas.DataFrame(
             {
                 "age": [25, 30, 25, 40, 30],
@@ -28,6 +26,7 @@ class PrivacyEvaluatorsUnitTests(DatafakerTestCase):
         self.assertEqual(expected, obtained)
 
     def test_k_anonymity_multiple(self) -> None:
+        """Test k-anonymity with two identical records (should return 2)."""
         data = pandas.DataFrame(
             {
                 "age": [25, 30, 25, 30, 30],

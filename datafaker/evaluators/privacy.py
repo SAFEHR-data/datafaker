@@ -1,7 +1,6 @@
-"""Privacy and anonymity evaluators"""
+"""Privacy and anonymity evaluators."""
 
 import abc
-from typing import Optional
 
 import pandas
 
@@ -25,6 +24,7 @@ class KAnonymity(PrivacyMeasure):
     """
 
     def __init__(self, quasi_identifiers: list[str] | None = None):
+        """Set up the KAnonymity evaluator."""
         self.quasi_identifiers = quasi_identifiers or []
 
     def calculate(self, dataset: pandas.DataFrame) -> int:
