@@ -1,4 +1,4 @@
-"""Load metadata from a source database."""
+"""Load metadata for a source database."""
 
 from pathlib import Path
 from typing import Any
