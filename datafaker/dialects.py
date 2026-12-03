@@ -325,20 +325,26 @@ def compile_sentence_count_mssql(
     """MSSQL equivalent: approximate sentence count via delimiter-counting.
 
     No regex support, so approximate sentence count by normalizing '!'/'?'
-    to '.' and counting '.' characters, after trimming whitespace and
-    sentence-enders from both ends (so a leading/trailing sentence-ender
-    doesn't add a spurious segment). Relative to the exact count on
-    Postgres/DuckDB, this overcounts by one per run of 2+ consecutive
-    delimiter characters (e.g. "Wow!!") or per piece with no word in it.
+    to '.', collapsing runs of '.' into one, and counting '.' characters,
+    after trimming whitespace and sentence-enders from both ends (so a
+    leading/trailing sentence-ender doesn't add a spurious segment).
+    Replacing five dots with one, then three with one, then two with one
+    collapses any run of up to eight (and most longer ones). Relative to
+    the exact count on Postgres/DuckDB, this overcounts by one per piece
+    with no word in it (e.g. "Hi. . Bye") and for some runs of nine or
+    more delimiters.
     """
     e = compiler.process(element.expr, **kw)
     blank_check = f"TRIM({_WHITESPACE_CHARS_MSSQL} FROM {e})"
     trimmed = f"TRIM('.!?' + {_WHITESPACE_CHARS_MSSQL} FROM {e})"
-    normalized = f"REPLACE(REPLACE({trimmed}, '!', '.'), '?', '.')"
+    normalized = f"TRANSLATE({trimmed}, '!?', '..')"
+    collapsed = (
+        f"REPLACE(REPLACE(REPLACE({normalized}, '.....', '.'), '...', '.'), '..', '.')"
+    )
     return (
         f"(CASE WHEN LEN({blank_check}) = 0 THEN NULL "
         f"WHEN LEN({trimmed}) = 0 THEN 0 ELSE "
-        f"LEN({normalized}) - LEN(REPLACE({normalized}, '.', '')) + 1 END)"
+        f"LEN({collapsed}) - LEN(REPLACE({collapsed}, '.', '')) + 1 END)"
     )
 
 

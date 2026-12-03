@@ -1,6 +1,4 @@
 """Unit tests for datafaker.evaluators.distribution_builders."""
-import statistics
-
 from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine
 
 from datafaker.evaluators.distribution_builders import (
@@ -102,17 +100,17 @@ class HistogramBuilderBuildFromTableTests(DatafakerTestCase):
         """
         Mean/stddev cover every row, not a sample_size sample, and skip NULLs.
 
-        They match statistics.mean/stdev (the sample standard deviation).
+        The stddev is the sample standard deviation (as statistics.stdev).
         """
-        ages = [20 + (i * 7) % 31 for i in range(100)]
-        engine, table = _make_duckdb_table(
-            [{"age": age, "name": "x"} for age in ages] + [{"age": None, "name": "x"}]
-        )
-        builder = HistogramBuilder(engine, table, table.c.age, sample_size=5)
+        ages = [20, 27, 31, 40, 24, None]
+        engine, table = _make_duckdb_table([{"age": age, "name": "x"} for age in ages])
+        # sample_size is deliberately smaller than the number of ages: if the
+        # builder sampled rows, it would miss some and get different results.
+        builder = HistogramBuilder(engine, table, table.c.age, sample_size=2)
         builder.build_from_table()
         assert builder.mean is not None and builder.stddev is not None
-        self.assertAlmostEqual(statistics.mean(ages), builder.mean)
-        self.assertAlmostEqual(statistics.stdev(ages), builder.stddev)
+        self.assertAlmostEqual(28.4, builder.mean)
+        self.assertAlmostEqual(7.635, builder.stddev, places=3)
 
     def test_single_row_has_zero_stddev(self) -> None:
         """SQL's sample stddev of one value is NULL; it is treated as 0."""

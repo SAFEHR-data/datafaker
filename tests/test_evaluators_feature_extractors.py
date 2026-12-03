@@ -452,28 +452,38 @@ class EmailTopLevelDomainExtractorTests(DatafakerTestCase):
         self.assertEqual([], list(self.extractor.extract("not-an-email")))
 
 
-# Values covering every branch of the text extractors' Python parsing:
-# surrounding whitespace, case, a missing/leading/trailing/repeated '@',
-# domains with no '.', a trailing '.', an empty TLD, and one-letter values.
+# Inputs covering every branch of the text extractors' Python parsing, used to
+# check that each extractor's SQL expression agrees with its extract(). These
+# are parsing edge cases, not invalid addresses: the list includes valid
+# emails with unusual parts, malformed ones, and plain non-email text (for the
+# first/last letter extractors).
 TEXT_EDGE_CASES = [
+    # Missing or blank values
     None,
     "",
     "   ",
+    # Missing, trailing or leading '@'
     "bob",
     "bob@",
     "@example.com",
+    # Valid addresses: plain, surrounding whitespace and mixed case, subdomains
     "alice@example.com",
     " Bob@Example.COM ",
     "\talice@mail.example.co.uk\r\n",
+    # More than one '@': split on the first, as str.partition does
     "a@b@c.org",
+    # Unusual domains: no '.', trailing '.', leading '.', empty label, space
     "a@localhost",
     "a@b.",
     "a@.com",
     "a@b..c",
     "a@ b.c",
     "x@y.z.",
+    # Valid: '.' and '+tag' in the local part must be kept intact
     "First.Last+tag@Example.com",
+    # Blank local part once whitespace is stripped
     " @x.com",
+    # Non-email text for the first/last letter extractors
     "Alice",
     " Bob ",
     "x",

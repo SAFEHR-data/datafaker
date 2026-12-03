@@ -93,9 +93,8 @@ class HistogramBuilder(DistributionBuilder):
 
         #
         # Mean and (sample) standard deviation, computed exactly over the
-        # full table in one aggregate query - it returns a single row, so it
-        # needs no sample_size cap. The feature is cast to a float first:
-        # MSSQL's AVG of an integer expression is integer-truncated, and
+        # full table in one aggregate query. The feature is cast to a float
+        # first: MSSQL's AVG of an integer expression is integer-truncated, and
         # Postgres' AVG of an integer returns NUMERIC (a Python Decimal).
         # AVG/STDDEV ignore NULLs, as the Python side ignores None features;
         # STDDEV (Postgres/DuckDB) and STDEV (MSSQL) are both the sample
@@ -134,10 +133,8 @@ class HistogramBuilder(DistributionBuilder):
             width = 1.0
 
         #
-        # SQL histogram, computed exactly over the full table (this is a
-        # bounded, server-side aggregate query - it returns at most `bins`
-        # rows - so, like the mean/stddev query above, it needs no
-        # sample_size cap).
+        # SQL histogram, computed exactly over the full table in one
+        # server-side GROUP BY query.
         #
         with self.engine.connect() as conn:
             # Compute the bucket expression once, in an inner subquery, and
