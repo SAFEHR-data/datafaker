@@ -448,6 +448,9 @@ def remove_vocab_foreign_key_constraints(
                     # pylint: disable=no-member
                     if isinstance(e.orig, UndefinedObject):
                         logger.debug("Constraint does not exist")
+                    elif getattr(e.orig, "errno", None) == 1450:
+                        # Snowflake code for constraint does not exist
+                        logger.debug("Constraint does not exist")
                     else:
                         raise e
 

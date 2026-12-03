@@ -65,7 +65,9 @@ class TestSerialize(RequiresDBTestCase):
             {"id", "name", "comment", "person_id"},
             happening_column_names,
         )
-        self.assertEqual(happening_columns["person_id"]["type"], "INTEGER")
+        self.assertEqual(
+            happening_columns["person_id"]["type"], self.database_type.integer
+        )
         self.assertFalse(happening_columns["name"]["primary"])
         self.assertTrue(happening_columns["id"]["primary"])
 
@@ -88,7 +90,9 @@ class TestSerialize(RequiresDBTestCase):
             {"id", "name", "person_id"},
             happening_column_names,
         )
-        self.assertEqual(happening_columns["person_id"]["type"], "INTEGER")
+        self.assertEqual(
+            happening_columns["person_id"]["type"], self.database_type.integer
+        )
         self.assertFalse(happening_columns["name"]["primary"])
 
     def test_views_to_dict_guess_keys(self) -> None:

@@ -408,7 +408,6 @@ class NullPartitionedNormalProposerFactory(MultivariateNormalProposerFactory):
     def query_predicate(self, column: Column) -> Any:
         """Get a SQLAlchemy expression that is true when ``column`` is available for analysis."""
         if is_numeric(column):
-            # x <> x + 1 ensures that x is not infinity or NaN
             return IsNumeric(column)
         return IsNotNull(column)
 

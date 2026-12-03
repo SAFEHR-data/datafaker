@@ -400,8 +400,8 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         )
         self.assertEqual("", completed_process.stderr)
         self.assertSuccess(completed_process)
-        if self.dsn.startswith("duckdb:") or self.dsn.startswith("snowflake:"):
-            # DuckDB and Snowflake do not seem to know about constraints
+        if self.dsn.startswith("duckdb:"):
+            # DuckDB does not know about constraints
             constraint_messages = set()
         else:
             constraint_messages = {
@@ -413,6 +413,10 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
                 "Restoring foreign key constraint ref_to_unignorable_table_ref_fkey",
                 "Restoring foreign key constraint concept_type_mitigation_type_id_fkey",
             }
+            if self.dsn.startswith("snowflake:"):
+                # Snowflake does not create constraints
+                # in the destination DB for some reason
+                constraint_messages |= {"Constraint does not exist"}
         self.assertSetEqual(
             constraint_messages
             | {

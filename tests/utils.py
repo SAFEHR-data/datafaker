@@ -71,6 +71,8 @@ def get_test_settings(
 class TestDatabaseBase(ABC):
     """Abstract base class for test databases."""
 
+    integer = "INTEGER"
+
     @classmethod
     @abstractmethod
     def skip(cls) -> str | None:
@@ -505,7 +507,9 @@ def _sql_literal():
 def _insert_into():
     """Parse INSERT INTO table VALUES (u, v, w)"""
     yield parsy.string("INSERT INTO ")
+    yield parsy.string('"').optional()
     table_name = yield parsy.regex("[A-Za-z_][A-Za-z0-9_.]*")
+    yield parsy.string('"').optional()
     yield parsy.string(" VALUES ")
     arguments = yield (
         parsy.string("(") >> _sql_literal().sep_by(parsy.string(", "))
@@ -515,6 +519,8 @@ def _insert_into():
 
 class SnowflakeTestDb(TestDatabaseBase):
     """Test Snowflake database."""
+
+    integer = "DECIMAL(38, 0)"
 
     _SQL_REMOVALS_RE = re.compile(
         r"^(CREATE DATABASE .*;)|(\\.*)|(ALTER [^;]* OWNER TO [^;]*;)|(\bUSING\s+btree)|(\-\-.*$)",
@@ -528,11 +534,11 @@ class SnowflakeTestDb(TestDatabaseBase):
     _PUBLIC_SCHEMA = re.compile(r"(\s)public\.")
     _ALTER_TABLE = re.compile(r"(ALTER\s+TABLE\s+)ONLY\s+")
     _CREATE_TABLE = re.compile(
-        r"\bCREATE[ \r\n\t]+TABLE[ \r\n\t]+([a-zA-Z_0-9.]+)[ \r\n\t]*\(([^;]*)\)"
+        r'\bCREATE[ \r\n\t]+TABLE[ \r\n\t]+"?([a-zA-Z_0-9.]+)"?[ \r\n\t]*\(([^;]*)\)'
     )
     _TABLE_COLUMNS = re.compile(r"(?:^|,)[ \r\n\t]*([A-Za-z0-9_]+)[ \r\n\t]+")
     _INSERT_INTO = re.compile(
-        r"INSERT[ \r\n\t]+INTO[ \r\n\t]+([A-Za-z0-9_]+)[ \r\n\t]+VALUES[ \r\n\t]+\(([^;]*)\)"
+        r'INSERT[ \r\n\t]+INTO[ \r\n\t]+"?([A-Za-z0-9_]+)"?[ \r\n\t]+VALUES[ \r\n\t]+\(([^;]*)\)'
     )
 
     _snowflake_engine: Engine | None = None
@@ -593,6 +599,9 @@ class SnowflakeTestDb(TestDatabaseBase):
             return False
         metadata = MetaData()
         metadata.reflect(self._snowflake_engine)
+        if table_name not in metadata.tables:
+            logger.error('No such table "%s"', table_name)
+            return False
         logger.info("Writing data to table %s", table_name)
         with Session(self._snowflake_engine) as session:
             session.execute(insert(metadata.tables[table_name]), data)
