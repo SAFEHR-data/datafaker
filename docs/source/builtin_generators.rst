@@ -87,7 +87,7 @@ replace this default with something that better matches the real data.
      - ``generic.bytes_provider.bytes``
      -
    * - ``Uuid`` / PostgreSQL ``UUID`` / MS-SQL ``UNIQUEIDENTIFIER``
-     - ``generic.cryptographic.uuid``
+     - ``generic.cryptographic.uuid_object``
      -
    * - Anything else unsupported
      - ``generic.null_provider.null``

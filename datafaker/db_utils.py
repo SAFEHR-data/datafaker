@@ -177,6 +177,9 @@ def create_db_engine(
 
     settings: list[str] = []
     dialect_name = get_sync_engine(engine).dialect.name
+    if dialect_name == "snowflake":
+        # Ensures UUIDs are rendered in a way Snowflake accepts
+        engine.dialect.supports_native_uuid = True
     if schema_name is not None:
         match dialect_name:
             case "mssql":

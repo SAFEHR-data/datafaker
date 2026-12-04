@@ -302,6 +302,23 @@ def _integer_generator(column: Column) -> tuple[str, dict[str, str]]:
     )
 
 
+def _bit_generator(column: Column) -> tuple[str, dict[str, str]]:
+    """
+    Get the default BIT generator.
+
+    :param column: The column to get the generator for.
+    :return: A pair consisting of the name of a generator and its
+        arguments.
+    """
+    length = getattr(column.type, "length", None)
+    if not isinstance(length, int):
+        length = 1
+    return (
+        "generic.numeric.integer_number",
+        {"start": "0", "end": str(2**length - 1)},
+    )
+
+
 _YEAR_SUMMARY_QUERY = (
     "SELECT MIN(y) AS start, MAX(y) AS end FROM "
     '(SELECT EXTRACT(YEAR FROM {column}) AS y FROM "{table}") AS years'
@@ -371,13 +388,13 @@ _COLUMN_TYPE_TO_GENERATOR_INFO: dict[Any, GeneratorInfo] = {
         generator="generic.bytes_provider.bytes",
     ),
     sqltypes.Uuid: GeneratorInfo(
-        generator="generic.cryptographic.uuid",
+        generator="generic.cryptographic.uuid_object",
     ),
     postgresql.UUID: GeneratorInfo(
-        generator="generic.cryptographic.uuid",
+        generator="generic.cryptographic.uuid_object",
     ),
     mssql.UNIQUEIDENTIFIER: GeneratorInfo(
-        generator="generic.cryptographic.uuid",
+        generator="generic.cryptographic.uuid_object",
     ),
     sqltypes.String: GeneratorInfo(
         generator=_string_generator,
@@ -386,6 +403,12 @@ _COLUMN_TYPE_TO_GENERATOR_INFO: dict[Any, GeneratorInfo] = {
     snowflake_types.TIMESTAMP_LTZ: GeneratorInfo(
         generator="generic.datetime.datetime",
         arg_types={"start": int, "end": int},
+    ),
+    # More important than you think!
+    # For some reason MsSQL booleans get rendered as postgresql.BIT(1)
+    postgresql.BIT: GeneratorInfo(
+        generator=_bit_generator,
+        numeric=True,
     ),
 }
 
