@@ -450,10 +450,10 @@ def remove_vocab_foreign_key_constraints(
                     session.rollback()
                     # pylint: disable=no-member
                     if isinstance(e.orig, UndefinedObject):
-                        logger.debug("Constraint does not exist")
+                        logger.debug("Constraint %s does not exist", fk.name)
                     elif getattr(e.orig, "errno", None) == 1450:
                         # Snowflake code for constraint does not exist
-                        logger.debug("Constraint does not exist")
+                        logger.debug("Constraint %s does not exist", fk.name)
                     else:
                         raise e
 
@@ -473,11 +473,33 @@ def reinstate_vocab_foreign_key_constraints(
     :param config: The ``config.yaml`` data.
     :param dst_engine: The connection to the destination database.
     """
-    vocab_tables = get_vocabulary_table_names(config)
-    for vocab_table_name in vocab_tables:
-        vocab_table = metadata.tables[vocab_table_name]
+    add_table_constraints(
+        metadata,
+        meta_dict,
+        get_vocabulary_table_names(config),
+        dst_engine,
+    )
+
+
+def add_table_constraints(
+    metadata: MetaData,
+    meta_dict: Mapping[str, Any],
+    table_names: Iterable[str],
+    dst_engine: Union[Connection, Engine],
+) -> None:
+    """
+    Put the removed foreign keys back into the destination database.
+
+    :param metadata: The SQLAlchemy metadata for the destination database.
+    :param meta_dict: The ``orm.yaml`` configuration that ``metadata`` was
+    created from.
+    :param tables: The names of the tables to have their constraints added.
+    :param dst_engine: The connection to the destination database.
+    """
+    for table_name in table_names:
+        vocab_table = metadata.tables[table_name]
         try:
-            for column_name, column_dict in meta_dict["tables"][vocab_table_name][
+            for column_name, column_dict in meta_dict["tables"][table_name][
                 "columns"
             ].items():
                 fk_targets = column_dict.get("foreign_keys", [])
@@ -485,7 +507,7 @@ def reinstate_vocab_foreign_key_constraints(
                     table_names = frozenset(meta_dict.get("tables", {}).keys())
                     fk = ForeignKeyConstraint(
                         columns=[column_name],
-                        name=make_foreign_key_name(vocab_table_name, column_name),
+                        name=make_foreign_key_name(table_name, column_name),
                         refcolumns=[
                             unqualify_fk_target(t, table_names) for t in fk_targets
                         ],
@@ -497,9 +519,7 @@ def reinstate_vocab_foreign_key_constraints(
                         session.execute(AddConstraint(fk))
                         session.commit()
         except IntegrityError:
-            logger.exception(
-                "Restoring table %s foreign keys failed:", vocab_table_name
-            )
+            logger.exception("Restoring table %s foreign keys failed:", table_name)
 
 
 def topological_sort(

@@ -4,40 +4,14 @@ from collections.abc import MutableMapping
 from importlib import resources
 from pathlib import Path
 from typing import Any
-from uuid import UUID
 
 import yaml
 from sqlalchemy import func, select
 
 from datafaker.dialects import SecondsDifference, StdDev
 from datafaker.interactive.base import DbCmd
-from datafaker.interactive.generators import GeneratorCmd
-from tests.utils import (
-    DuckDbMixin,
-    GeneratesDBTestCase,
-    MsSqlMixin,
-    SnowflakeMixin,
-    TestDbCmdMixin,
-)
-
-
-class MockGeneratorCmd(GeneratorCmd, TestDbCmdMixin):
-    """GeneratorCmd but mocked"""
-
-    def get_proposals(self) -> dict[str, tuple[int, str, list[str]]]:
-        """
-        Returns a dict of generator name to a tuple of (index, '', [list,of,samples]).
-
-        The middle element is unused: it used to carry the old per-proposer
-        fit score, but 'propose' no longer prints that separate (now
-        removed) list, only the ranked table (``RANKED_SAMPLE_TEXT``), which
-        has no equivalent per-candidate fit figure.
-        """
-        return {
-            kw["name"]: (kw["index"], "", kw["sample"].split("; "))
-            for (s, _, kw) in self.messages
-            if s == self.RANKED_SAMPLE_TEXT
-        }
+from tests.test_interactive_generators import MockGeneratorCmd
+from tests.utils import DuckDbMixin, GeneratesDBTestCase, MsSqlMixin, SnowflakeMixin
 
 
 class ConfigureGeneratorsWithSrc2Tests(GeneratesDBTestCase):
@@ -113,45 +87,6 @@ class ConfigureGeneratorsWithSrc2Tests(GeneratesDBTestCase):
             src_result.mean, dst_result.mean, delta=src_result.mean * 0.3
         )
         self.assertAlmostEqual(src_result.sd, dst_result.sd, delta=src_result.sd * 0.5)
-
-    def test_uuid_default_generation(self) -> None:
-        """Test that a UUID is generated correctly by default."""
-        num_passes = 1
-        with self._get_cmd({}) as gc:
-            gc.do_quit("")
-            self.generate_data({}, num_passes=num_passes)
-        assert self.dst_engine is not None
-        with self.dst_engine.connect() as conn:
-            data_type_table = self.dst_metadata.tables["data_type_test"]
-            myuuids = conn.execute(
-                select(data_type_table.c["myuuid"]).select_from(data_type_table)
-            ).fetchall()
-            self.assertEqual(len(myuuids), num_passes)
-            mu = myuuids[0].myuuid
-            self.assertIsInstance(mu, UUID)
-
-    def test_uuid_proposer_generation(self) -> None:
-        """Test that a UUID is generated correctly from a proposer."""
-        num_passes = 1
-        with self._get_cmd({}) as gc:
-            gc.do_next("data_type_test.myuuid")
-            gc.reset()
-            gc.do_propose("all")
-            proposals = gc.get_proposals()
-            provider_name = "generic.cryptographic.uuid_object"
-            self.assertIn(provider_name, proposals)
-            gc.do_set(str(proposals[provider_name][0]))
-            gc.do_quit("")
-            self.generate_data(gc.config, num_passes=num_passes)
-        assert self.dst_engine is not None
-        with self.dst_engine.connect() as conn:
-            data_type_table = self.dst_metadata.tables["data_type_test"]
-            myuuids = conn.execute(
-                select(data_type_table.c["myuuid"]).select_from(data_type_table)
-            ).fetchall()
-            self.assertEqual(len(myuuids), num_passes)
-            mu = myuuids[0].myuuid
-            self.assertIsInstance(mu, UUID)
 
 
 class ConfigureGeneratorsWithSrc2DuckDbTests(

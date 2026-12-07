@@ -5,7 +5,7 @@ from typing import Any, Generator, Iterable, Iterator, Mapping, Sequence, Tuple
 
 import typer
 import yaml
-from sqlalchemy import Connection, insert, inspect
+from sqlalchemy import Connection, Engine, insert, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, MetaData, Table
@@ -32,17 +32,25 @@ Story = Generator[Tuple[str, dict[str, Any]], dict[str, Any], None]
 RowCounts = Counter[str]
 
 
-def create_db_tables(metadata: MetaData) -> None:
-    """Create tables described by the sqlalchemy metadata object."""
+def create_db_tables(metadata: MetaData) -> Engine:
+    """
+    Create tables described by the sqlalchemy metadata object.
+
+    :return: The engine for the destination database.
+    """
     dst_dsn = get_destination_dsn()
     assert dst_dsn != "", "Missing DST_DSN setting."
-    create_db_tables_into(metadata, dst_dsn, get_destination_schema())
+    return create_db_tables_into(metadata, dst_dsn, get_destination_schema())
 
 
 def create_db_tables_into(
     metadata: MetaData, dst_dsn: str, schema_name: str | None = None
-) -> None:
-    """Create tables described by the sqlalchemy metadata object with explicit DSN."""
+) -> Engine:
+    """
+    Create tables described by the sqlalchemy metadata object with explicit DSN.
+
+    :return: The engine for the destination database.
+    """
     engine = get_sync_engine(create_db_engine_dst(dst_dsn))
     # Create schema, if necessary.
     if schema_name is not None:
@@ -59,7 +67,7 @@ def create_db_tables_into(
         engine = get_sync_engine(create_db_engine_dst(dst_dsn, schema_name=schema_name))
 
     metadata.create_all(engine)
-    engine.dispose()
+    return engine
 
 
 def create_db_vocab(

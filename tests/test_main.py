@@ -27,9 +27,14 @@ class TestCLI(DatafakerTestCase):
 
     @patch("datafaker.main.create_db_tables")
     @patch("datafaker.main.read_config_file")
-    @patch("datafaker.main.load_metadata_for_output")
+    @patch("datafaker.main.load_metadata_config")
+    @patch("datafaker.main.dict_to_metadata")
     def test_create_tables(
-        self, mock_load_meta: MagicMock, _mock_config: MagicMock, mock_create: MagicMock
+        self,
+        mock_dict_to_meta: MagicMock,
+        _mock_load_meta_config: MagicMock,
+        _mock_config: MagicMock,
+        mock_create: MagicMock,
     ) -> None:
         """Test the create-tables sub-command."""
 
@@ -41,7 +46,7 @@ class TestCLI(DatafakerTestCase):
             catch_exceptions=False,
         )
 
-        mock_create.assert_called_once_with(mock_load_meta.return_value)
+        mock_create.assert_called_once_with(mock_dict_to_meta.return_value)
         self.assertSuccess(result)
 
     @patch("datafaker.main.sorted_non_vocabulary_tables")

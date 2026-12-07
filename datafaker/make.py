@@ -319,12 +319,6 @@ def _bit_generator(column: Column) -> tuple[str, dict[str, str]]:
     )
 
 
-_YEAR_SUMMARY_QUERY = (
-    "SELECT MIN(y) AS start, MAX(y) AS end FROM "
-    '(SELECT EXTRACT(YEAR FROM {column}) AS y FROM "{table}") AS years'
-)
-
-
 @dataclass
 class GeneratorInfo:
     """Description of a generator."""

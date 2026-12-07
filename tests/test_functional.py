@@ -387,8 +387,16 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         )
         self.assertEqual("", completed_process.stderr)
         self.assertSuccess(completed_process)
+        table_creation_messages = {"Creating tables.", "Tables created."}
+        if self.dsn.startswith("snowflake:"):
+            table_creation_messages |= {
+                "Restoring foreign key constraint test_entity_vocabulary_entry_id_fkey",
+                "Restoring foreign key constraint hospital_visit_person_id_fkey",
+                "Restoring foreign key constraint concept_type_mitigation_type_id_fkey",
+                "Restoring foreign key constraint ref_to_unignorable_table_ref_fkey",
+            }
         self.assertSetEqual(
-            {"Creating tables.", "Tables created."},
+            table_creation_messages,
             self.get_output(completed_process),
         )
 
@@ -413,10 +421,6 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
                 "Restoring foreign key constraint ref_to_unignorable_table_ref_fkey",
                 "Restoring foreign key constraint concept_type_mitigation_type_id_fkey",
             }
-            if self.dsn.startswith("snowflake:"):
-                # Snowflake does not create constraints
-                # in the destination DB for some reason
-                constraint_messages |= {"Constraint does not exist"}
         self.assertSetEqual(
             constraint_messages
             | {

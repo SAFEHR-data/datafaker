@@ -3,6 +3,7 @@ import copy
 import re
 from collections.abc import MutableMapping
 from typing import Any, Iterable
+from unittest import SkipTest
 
 from sqlalchemy import select
 
@@ -754,8 +755,7 @@ class GeneratorTests(GeneratesDBTestCase):
     def test_varchar_ns_are_truncated(self) -> None:
         """Tests that mimesis generators for VARCHAR(N) truncate to N characters"""
         if self.database_type is DuckTestDb:
-            # DuckDB does not support limited width VARCHARs
-            return
+            raise SkipTest("DuckDB does not support limited width VARCHARs")
         generator = "generic.text.quote"
         table = "signature_model"
         column = "name"

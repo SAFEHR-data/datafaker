@@ -1,12 +1,25 @@
 """Unit tests for the UUID proposer."""
+import sys
 import uuid as uuid_lib
+from importlib import resources
+from pathlib import Path
+from typing import Any, MutableMapping
 
-from sqlalchemy import Column, MetaData, String, Table, create_engine
+import yaml
+from sqlalchemy import Column, MetaData, String, Table, create_engine, select
 from sqlalchemy.dialects import mssql, postgresql
 from sqlalchemy.types import Uuid
+from test_interactive_choice_generators import MockGeneratorCmd
 
+from datafaker.interactive.base import DbCmd
 from datafaker.proposers.uuid import UuidProposer, UuidProposerFactory
-from tests.utils import DatafakerTestCase
+from tests.utils import (
+    DatafakerTestCase,
+    DuckDbMixin,
+    GeneratesDBTestCase,
+    MsSqlMixin,
+    SnowflakeMixin,
+)
 
 
 class UuidProposerFactoryUnitTests(DatafakerTestCase):
@@ -129,3 +142,80 @@ class UuidProposerFactoryUnitTests(DatafakerTestCase):
         )
         proposers = self.factory.get_proposers([table.c.a, table.c.b], self.engine)
         self.assertEqual(proposers, [])
+
+
+class TestUuidWithSrc2Tests(GeneratesDBTestCase):
+    """Test `UUIDs` with the `src2.dump` database."""
+
+    dump_file_path = "src2.dump"
+    database_name = "src"
+    schema_name = "public"
+    use_temporary_cwd = True
+    copy_files = ["row_generators.py", "story_generators.py"]
+    copy_from_directory = Path("examples")
+
+    def _get_cmd(self, config: MutableMapping[str, Any]) -> MockGeneratorCmd:
+        """Get the command we are using for this test case."""
+        return MockGeneratorCmd(
+            DbCmd.Settings(self.dsn, self.schema, config, self.metadata, None)
+        )
+
+    def _get_config(self) -> dict[Any, Any]:
+        test_module = resources.files(sys.modules["tests"])
+        with test_module.joinpath("examples/example_config2.yaml").open(
+            encoding="utf-8",
+        ) as config_fh:
+            cy = yaml.load(config_fh, yaml.SafeLoader)
+            assert isinstance(cy, dict)
+            return cy
+
+    def test_uuid_default_generation(self) -> None:
+        """Test that a UUID is generated correctly by default."""
+        num_passes = 1
+        with self._get_cmd({}) as gc:
+            gc.do_quit("")
+            self.generate_data({}, num_passes=num_passes)
+        assert self.dst_engine is not None
+        with self.dst_engine.connect() as conn:
+            data_type_table = self.dst_metadata.tables["data_type_test"]
+            myuuids = conn.execute(
+                select(data_type_table.c["myuuid"]).select_from(data_type_table)
+            ).fetchall()
+            self.assertEqual(len(myuuids), num_passes)
+            mu = myuuids[0].myuuid
+            self.assertIsInstance(mu, uuid_lib.UUID)
+
+    def test_uuid_proposer_generation(self) -> None:
+        """Test that a UUID is generated correctly from a proposer."""
+        num_passes = 1
+        with self._get_cmd({}) as gc:
+            gc.do_next("data_type_test.myuuid")
+            gc.reset()
+            gc.do_propose("all")
+            proposals = gc.get_proposals()
+            provider_name = "generic.cryptographic.uuid_object"
+            self.assertIn(provider_name, proposals)
+            gc.do_set(str(proposals[provider_name][0]))
+            gc.do_quit("")
+            self.generate_data(gc.config, num_passes=num_passes)
+        assert self.dst_engine is not None
+        with self.dst_engine.connect() as conn:
+            data_type_table = self.dst_metadata.tables["data_type_test"]
+            myuuids = conn.execute(
+                select(data_type_table.c["myuuid"]).select_from(data_type_table)
+            ).fetchall()
+            self.assertEqual(len(myuuids), num_passes)
+            mu = myuuids[0].myuuid
+            self.assertIsInstance(mu, uuid_lib.UUID)
+
+
+class TestUuidWithSrc2DuckDbTests(DuckDbMixin, TestUuidWithSrc2Tests):
+    """Test `UUIDs` with `src2.dump` with DuckDB."""
+
+
+class TestUuidWithSrc2MsSqlTests(MsSqlMixin, TestUuidWithSrc2Tests):
+    """Test `UUIDs` with `src2.dump` with MS SQL."""
+
+
+class TestUuidWithSrc2SnowflakeTests(SnowflakeMixin, TestUuidWithSrc2Tests):
+    """Test `UUIDs` with `src2.dump` with MS SQL."""
