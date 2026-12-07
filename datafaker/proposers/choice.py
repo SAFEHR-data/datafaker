@@ -1,14 +1,12 @@
 """Generator factories for making generators for choices of values."""
 
 import decimal
-from typing import Any, Sequence, Union
+from typing import Any, Sequence
 
 from sqlalchemy import Column, CursorResult, Engine, desc, func, select
 
 from datafaker.dialects import random_sample
 from datafaker.proposers.base import Proposer, ProposerFactory, dist_gen
-
-NumericType = Union[int, float]
 
 # How many distinct values can we have before we consider a
 # choice distribution to be infeasible?
@@ -182,10 +180,6 @@ class WeightedChoiceProposer(ChoiceProposer):
 
     STORE_COUNTS = True
 
-    def get_estimated_counts(self, counts: list[int]) -> list[int]:
-        """Get the counts that we would expect if this distribution was the correct one."""
-        return counts
-
     def function_name(self) -> str:
         """Get the name of the generator function to call."""
         return "dist_gen.weighted_choice"
@@ -276,17 +270,19 @@ class ChoiceProposerFactory(ProposerFactory):
         src_table = column.table  # preserves schema for schema-qualified databases
         generators = []
         with engine.connect() as connection:
-            # Run the sample first: it's cheap (bounded by SAMPLE_COUNT rows)
-            # and, if almost all-distinct, shows the exact query below would be
-            # both expensive and pointless (its result would be discarded since
-            # there would be more than MAXIMUM_CHOICES groups).
+            # Run the sample first: it's always cheap (bounded by
+            # SAMPLE_COUNT rows) and, if it comes back almost all-distinct,
+            # tells us the exact query below is both unaffordable (for an
+            # unindexed high-cardinality column it can mean a full table
+            # scan plus a disk-spilling hash aggregation) and pointless
+            # (its result would be discarded unseen, since rowcount would
+            # exceed MAXIMUM_CHOICES anyway).
             inner = random_sample(
                 select(column.label("v")).select_from(src_table), self.SAMPLE_COUNT
             ).subquery("_inner")
             stmt_sample = (
                 select(
-                    inner.c.v,
-                    func.count(inner.c.v).label("f"),  # pylint: disable=E1102
+                    inner.c.v, func.count(inner.c.v).label("f")  # pylint: disable=E1102
                 )  # pylint: disable=E1102
                 .select_from(inner)
                 .group_by(inner.c.v)
@@ -309,11 +305,19 @@ class ChoiceProposerFactory(ProposerFactory):
                     )
                     .select_from(src_table)
                     .group_by(column)
-                    .order_by(desc(func.count(column)))  # pylint: disable=E1102
                     .limit(MAXIMUM_CHOICES + 1)
                 )
                 rows = connection.execute(stmt_count).fetchall()
                 if len(rows) <= MAXIMUM_CHOICES:
+                    # No ORDER BY above: for a high-cardinality column (the
+                    # common case) this result is discarded unseen below, so
+                    # asking the database to sort it first - potentially
+                    # sorting millions of mostly-tied rows just to throw the
+                    # answer away - is pure waste. When we get here the limit
+                    # never bound (every group was returned), so it's cheap and
+                    # correct to sort in Python instead, preserving the
+                    # most-frequent-first order ZipfChoiceProposer relies on.
+                    rows = sorted(rows, key=lambda row: row.f, reverse=True)
                     vg = ValueGatherer(rows, self.SUPPRESS_COUNT)
                     if vg.counts:
                         generators += [

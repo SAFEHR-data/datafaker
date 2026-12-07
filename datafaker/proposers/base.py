@@ -4,12 +4,11 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Union
+from typing import Any
 
 import mimesis
 import mimesis.locales
 from sqlalchemy import Column, Engine, Join, Table, func, select
-from sqlalchemy.exc import DatabaseError
 from sqlalchemy.orm import aliased
 from sqlalchemy.types import Integer, Numeric, String, TypeEngine
 from typing_extensions import Self
@@ -17,9 +16,6 @@ from typing_extensions import Self
 from datafaker.dialects import StdDev
 from datafaker.providers import DistributionProvider
 from datafaker.utils import T, logger
-
-NumericType = Union[int, float]
-
 
 dist_gen = DistributionProvider()
 generic = mimesis.Generic(locale=mimesis.locales.Locale.EN_GB)
@@ -381,13 +377,12 @@ class RelatedColumn:
 
 class Buckets:
     """
-    Measured buckets for a real distribution.
+    Summary statistics (mean and standard deviation) of a column of real data.
 
-    Finds the real distribution of continuous data so that we can measure
-    the fit of generators against it.
+    Used by the Gaussian and uniform proposers to generate values with the
+    same mean and spread as the real data.
     """
 
-    # pylint: disable=too-many-arguments too-many-positional-arguments
     def __init__(
         self,
         mean: float,
@@ -406,13 +401,10 @@ class Buckets:
         anchor_relation: RelatedColumn | None = None,
     ) -> Self | None:
         """
-        Construct a Buckets object.
+        Construct a Buckets object from the mean and standard deviation of a column.
 
-        Calculates the mean and standard deviation of the values in the column
-        specified and makes ten buckets, centered on the mean and each half
-        a standard deviation wide (except for the end two that extend to
-        infinity). Each bucket will be set to the count of the number of values
-        in the column within that bucket.
+        Returns None if the column has fewer than two values, or no standard
+        deviation, so no continuous proposers are offered for it.
 
         :param engine: SQLAlchemy engine.
         :param table: SQLAlchemy table (or joined tables) to pull data from.
@@ -431,15 +423,7 @@ class Buckets:
             result = connection.execute(query).first()
             if result is None or result.stddev is None or getattr(result, "count") < 2:
                 return None
-        try:
-            buckets = cls(
-                result.mean,
-                result.stddev,
-            )
-        except DatabaseError as exc:
-            logger.debug("Failed to instantiate Buckets object: %s", exc)
-            return None
-        return buckets
+        return cls(result.mean, result.stddev)
 
 
 class MultiProposerFactory(ProposerFactory):
