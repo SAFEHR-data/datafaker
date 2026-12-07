@@ -238,13 +238,17 @@ class LogNormalProposer(Proposer):
 class ContinuousLogDistributionProposerFactory(ContinuousDistributionProposerFactory):
     """All generators that want an average and standard deviation of log data."""
 
-    def _get_generators_from_buckets(  # pylint: disable=unused-argument
-        self,
-        engine: Engine,
-        src_table: Table,
-        column: Column,
-        buckets: Buckets,
+    def get_proposers(
+        self, columns: list[Column], engine: Engine
     ) -> Sequence[Proposer]:
+        """Get a log-normal proposer from the column's log mean and log sd."""
+        if len(columns) != 1:
+            return []
+        column = columns[0]
+        ct = get_column_type(column)
+        if not isinstance(ct, Numeric) and not isinstance(ct, Integer):
+            return []
+        src_table = column.table
         col = case(
             (column > 0, LogNatural(column)),
             else_=null(),

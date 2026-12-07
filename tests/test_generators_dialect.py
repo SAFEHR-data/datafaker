@@ -446,10 +446,8 @@ class TestLogNormalGeneratorSchemaQualified(DatafakerTestCase):
         engine = MagicMock()
         engine.connect.return_value = conn
 
-        buckets = MagicMock(spec=Buckets)
         factory = ContinuousLogDistributionProposerFactory()
-        with unittest.mock.patch.object(Buckets, "make_buckets", return_value=buckets):
-            factory._get_generators_from_buckets(engine, tbl, tbl.c["age"], buckets)
+        factory.get_proposers([tbl.c["age"]], engine)
 
         self.assertEqual(len(executed_stmts), 1)
         dialect = postgresql.dialect()
@@ -461,7 +459,7 @@ class TestLogNormalGeneratorSchemaQualified(DatafakerTestCase):
         ).upper()
 
     def test_schema_appears_in_from(self) -> None:
-        """_get_generators_from_buckets includes schema in FROM clause."""
+        """get_proposers includes schema in FROM clause."""
         sql = self._get_sql(schema="myschema")
         self.assert_str_in("MYSCHEMA", sql)
 
