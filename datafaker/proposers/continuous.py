@@ -131,23 +131,10 @@ class UniformProposer(ContinuousDistributionProposer):
 class ContinuousDistributionProposerFactory(ProposerFactory):
     """All generators that want an average and standard deviation."""
 
-    def _get_generators_from_buckets(
-        self,
-        engine: Engine,
-        src_table: Table,
-        column: Column,
-        buckets: Buckets,
-    ) -> Sequence[Proposer]:
-        dialect = engine.dialect
-        return [
-            GaussianProposer(src_table, column, buckets, dialect=dialect),
-            UniformProposer(src_table, column, buckets, dialect=dialect),
-        ]
-
     def get_proposers(
         self, columns: list[Column], engine: Engine
     ) -> Sequence[Proposer]:
-        """Get the generators appropriate to these columns."""
+        """Get Gaussian and uniform proposers from the column's mean and sd."""
         if len(columns) != 1:
             return []
         column = columns[0]
@@ -158,7 +145,11 @@ class ContinuousDistributionProposerFactory(ProposerFactory):
         buckets = Buckets.make_buckets(engine, table, column)
         if buckets is None:
             return []
-        return self._get_generators_from_buckets(engine, table, column, buckets)
+        dialect = engine.dialect
+        return [
+            GaussianProposer(table, column, buckets, dialect=dialect),
+            UniformProposer(table, column, buckets, dialect=dialect),
+        ]
 
 
 class LogNormalProposer(Proposer):
