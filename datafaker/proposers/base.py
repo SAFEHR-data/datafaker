@@ -30,10 +30,10 @@ class Proposer(ABC):
     Random data generator proposer.
 
     A proposer is specific to a particular column (set) in a particular table
-    in a particluar database.
+    in a particular database.
 
-    A proposer knows how to fetch its summary data from the database, how to calculate
-    its fit (if apropriate) and which function actually does the generation.
+    A proposer knows how to fetch its summary data from the database and which
+    function actually does the generation.
 
     It also knows these summary statistics for the column it was instantiated on,
     and therefore knows how to generate fake data for that column.
