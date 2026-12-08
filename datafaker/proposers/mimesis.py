@@ -1,7 +1,7 @@
 """Generators using Mimesis."""
 
 from collections.abc import Callable, Sequence
-from typing import Any, Union
+from typing import Any
 
 import mimesis
 import mimesis.locales
@@ -15,8 +15,6 @@ from datafaker.proposers.base import (
     get_column_type,
 )
 from datafaker.providers import DistributionProvider
-
-NumericType = Union[int, float]
 
 # How many distinct values can we have before we consider a
 # choice distribution to be infeasible?
