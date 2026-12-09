@@ -552,3 +552,41 @@ def compile_timestampltz_ddb(
 ) -> str:
     """Render TIMESTAMP_LTZ as TIMESTAMP_LTZ."""
     return compiler.visit_TIMESTAMP_LTZ(element, **kw)
+
+
+class Bit(ColumnElement[int]):  # pylint: disable=too-many-ancestors
+    """Casts an integer to BIT."""
+
+    expr: ColumnElement[int]
+
+    _traverse_internals = [
+        ("expr", InternalTraversal.dp_clauseelement),
+    ]
+
+    def __init__(
+        self,
+        bitlength: int,
+        expr: ColumnElement[int],
+    ) -> None:
+        """
+        Make a Bit.
+
+        :param bitlength: The number of bits in the type.
+        :param expr: The value.
+        """
+        self.bitlength = bitlength
+        self.expr = expr
+
+    __sa_operate__ = ColumnElement.operate
+
+
+@compiles(Bit)
+def compile_bit_noop(element: Bit, compiler: Any, **kw: Any):
+    """Most dialects can just accept an integer for BIT."""
+    return compiler.process(element.expr, **kw)
+
+
+@compiles(Bit, "postgresql")
+def compile_bit_pgcast(element: Bit, compiler: Any, **kw: Any):
+    """Postgres requires a cast to bits (with the correct length)."""
+    return f"{compiler.process(element.expr, **kw)}::BIT({element.bitlength})"

@@ -306,7 +306,7 @@ class TestMakeGenerators(GeneratesDBTestCase):
         ) = _get_provider_for_column(Column("myuuid", UUID))
         self.assertEqual(
             generator_function,
-            "generic.cryptographic.uuid",
+            "generic.cryptographic.uuid_object",
         )
 
 

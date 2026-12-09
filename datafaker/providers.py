@@ -12,9 +12,9 @@ import numpy as np
 from mimesis import Datetime, Text
 from mimesis.providers.base import BaseDataProvider, BaseProvider
 from sqlalchemy import Column, Connection, MetaData
-from sqlalchemy.sql import func, select
+from sqlalchemy.sql import func, literal_column, select
 
-from datafaker.dialects import random_sample
+from datafaker.dialects import Bit, random_sample
 from datafaker.utils import T, logger
 
 
@@ -66,6 +66,21 @@ class BytesProvider(BaseDataProvider):
     def bytes(self) -> bytes:
         """Return a UTF-8 encoded sentence."""
         return Text(self.locale).sentence().encode("utf-8")
+
+
+class BitProvider(BaseDataProvider):
+    """A Mimesis provider of bits."""
+
+    class Meta:
+        """Meta-class for BitProvider settings."""
+
+        name = "bit_provider"
+
+    def bits(self, bitlength: int) -> Bit:
+        """Return a value that can be assigned to BIT."""
+        top = 1 << bitlength
+        value = random.randint(0, top - 1)
+        return Bit(bitlength=bitlength, expr=literal_column(str(value)))
 
 
 class TimedeltaProvider(BaseProvider):

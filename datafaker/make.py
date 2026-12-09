@@ -314,8 +314,8 @@ def _bit_generator(column: Column) -> tuple[str, dict[str, str]]:
     if not isinstance(length, int):
         length = 1
     return (
-        "generic.numeric.integer_number",
-        {"start": "0", "end": str(2**length - 1)},
+        "generic.bit_provider.bits",
+        {"bitlength": str(length)},
     )
 
 
@@ -329,9 +329,9 @@ class GeneratorInfo:
     # An arg type is a callable turning the returned value into a Python type to
     # pass as an argument to the generator.
     arg_types: dict[str, Callable] = field(default_factory=dict)
-    # True if we should see if we can treat this column as a choice from a finite set
-    numeric: bool = False
     # True if we should see if we can treat this column as an amount with a distribution
+    numeric: bool = False
+    # True if we should see if we can treat this column as a choice from a finite set
     choice: bool = False
 
 
@@ -402,7 +402,6 @@ _COLUMN_TYPE_TO_GENERATOR_INFO: dict[Any, GeneratorInfo] = {
     # For some reason MsSQL booleans get rendered as postgresql.BIT(1)
     postgresql.BIT: GeneratorInfo(
         generator=_bit_generator,
-        numeric=True,
     ),
 }
 
