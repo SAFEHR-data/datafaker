@@ -6,7 +6,7 @@ import sys
 from sqlalchemy.exc import OperationalError
 from typer import Option, Typer
 
-from datafaker.cli import configure, create, inspect, remove
+from datafaker.cli import assess, configure, create, inspect, remove
 from datafaker.settings import SettingsError
 from datafaker.theme import ThemeEntry, set_active_theme
 from datafaker.utils import conf_logger, logger
@@ -66,6 +66,9 @@ app.command(rich_help_panel="Create Synthetic Database")(create.create_data)
 app.command(rich_help_panel="Inspect and Export")(inspect.dump_data)
 app.command(rich_help_panel="Inspect and Export")(inspect.validate_config)
 app.command(rich_help_panel="Inspect and Export")(inspect.list_tables)
+
+app.command(rich_help_panel="Assess Synthetic Data")(assess.make_thresholds)
+app.command(rich_help_panel="Assess Synthetic Data")(assess.assess)
 
 app.command(rich_help_panel="Remove Destination Data")(remove.remove_data)
 app.command(rich_help_panel="Remove Destination Data")(remove.remove_vocab)
