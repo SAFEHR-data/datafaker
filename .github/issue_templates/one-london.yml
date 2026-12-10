@@ -1,0 +1,23 @@
+name: One London
+description: Template work item for the One London data matryoshka project.
+labels:
+  - OneLondon
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      placeholder: ...
+  - type: textarea
+    id: definition-of-done
+    attributes:
+      label: Definition of done
+      value: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: documentation-extra-notes
+    attributes:
+      label: Documentation / extra notes
+      placeholder: ...
