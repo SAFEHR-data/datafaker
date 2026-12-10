@@ -68,9 +68,7 @@ def _quasi_identifier_query(
     entity_table_name = entity.get("table")
     entity_id_name = entity.get("id_column")
     if not entity_table_name or not entity_id_name:
-        raise ValueError(
-            "Set entity.table and entity.id_column in the threshold file."
-        )
+        raise ValueError("Set entity.table and entity.id_column in the threshold file.")
 
     entity_table = context.metadata.tables.get(entity_table_name)
     if entity_table is None:
@@ -83,9 +81,7 @@ def _quasi_identifier_query(
     columns = []
     for name in quasi_identifiers:
         matches = [
-            table.c[name]
-            for table in context.metadata.sorted_tables
-            if name in table.c
+            table.c[name] for table in context.metadata.sorted_tables if name in table.c
         ]
         if not matches:
             raise ValueError(f"No table contains quasi-identifier column {name}.")
