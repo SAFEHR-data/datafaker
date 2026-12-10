@@ -14,6 +14,7 @@ from typer import Exit
 from typer.testing import CliRunner
 
 from datafaker.assessment.checks.base import CheckResult, Threshold
+from datafaker.assessment.checks.privacy.reidentification import KAnonymity
 from datafaker.assessment.context import AssessmentContext
 from datafaker.assessment.domains import Domain, Outcome, gate_outcome
 from datafaker.assessment.provenance import (
@@ -246,6 +247,66 @@ class AssessmentRunTests(DatafakerTestCase):
         assert result.note is not None
         self.assertNotIn("person", result.note)
         self.assertEqual(report.exit_code(), 1)
+
+    def test_k_anonymity_joins_quasi_identifiers_across_tables(self) -> None:
+        """Quasi-identifiers in FK-related tables are grouped per entity."""
+        orm = {
+            "tables": {
+                "person": {
+                    "columns": {
+                        "person_id": {"primary": True, "type": "INTEGER"},
+                        "year_of_birth": {"type": "INTEGER"},
+                    }
+                },
+                "demographic": {
+                    "columns": {
+                        "person_id": {
+                            "type": "INTEGER",
+                            "foreign_keys": ["person.person_id"],
+                        },
+                        "gender": {"type": "VARCHAR(1)"},
+                    }
+                },
+            }
+        }
+        metadata = dict_to_metadata(orm, None)
+        thresholds = ThresholdConfig(
+            profile="p",
+            version="1",
+            sha256="abc",
+            approved=True,
+            checks=[],
+            entity={"table": "person", "id_column": "person_id"},
+            quasi_identifiers=["year_of_birth", "gender"],
+        )
+        engine = create_engine("sqlite:///:memory:")
+        metadata.create_all(engine)
+        with engine.begin() as conn:
+            conn.execute(
+                metadata.tables["person"].insert(),
+                [
+                    {"person_id": 1, "year_of_birth": 1980},
+                    {"person_id": 2, "year_of_birth": 1980},
+                ],
+            )
+            conn.execute(
+                metadata.tables["demographic"].insert(),
+                [
+                    {"person_id": 1, "gender": "F"},
+                    {"person_id": 2, "gender": "F"},
+                ],
+            )
+
+        context = AssessmentContext(
+            thresholds,
+            metadata,
+            {},
+            destination_engine_factory=lambda: engine,
+        )
+        value, details = KAnonymity().measure(context, {})
+
+        self.assertEqual(value, 2.0)
+        self.assertEqual(details, {"entities_checked": 2})
 
     def test_report_files(self) -> None:
         """The report is written as JSON, Markdown and an issues CSV."""
