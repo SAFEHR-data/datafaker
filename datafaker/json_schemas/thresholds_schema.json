@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SAFEHR-data/datafaker/datafaker/json_schemas/thresholds_schema.json",
+  "title": "Datafaker assessment thresholds",
+  "description": "The checks to run on a finished synthetic database and the limits each must meet. Owned by the body that approves releases (e.g. Information Governance).",
+  "type": "object",
+  "required": ["profile", "version", "domains"],
+  "additionalProperties": false,
+  "properties": {
+    "profile": {
+      "description": "A name for this set of thresholds, e.g. the release context it applies to.",
+      "type": "string"
+    },
+    "version": {
+      "description": "The version of this threshold file. Recorded in every report.",
+      "type": "string"
+    },
+    "approved": {
+      "description": "Whether the owner has approved these thresholds. Reports say when they are not approved.",
+      "type": "boolean"
+    },
+    "entity": {
+      "description": "The table holding one row per patient (or other entity), used to build the per-patient view.",
+      "type": "object",
+      "required": ["table", "id_column"],
+      "additionalProperties": false,
+      "properties": {
+        "table": {"type": "string"},
+        "id_column": {"type": "string"}
+      }
+    },
+    "holdout": {
+      "description": "The share of real entities kept out of the statistics datafaker extracts, for privacy checks that compare against them.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fraction": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+      }
+    },
+    "quasi_identifiers": {
+      "description": "Columns an attacker could plausibly know, used by re-identification checks.",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "sensitive_columns": {
+      "description": "Columns whose values must not be inferable, used by l-diversity and inference checks.",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "subgroups": {
+      "description": "Patient subgroups for subgroup fidelity, keyed by name.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["column"],
+        "properties": {"column": {"type": "string"}}
+      }
+    },
+    "domains": {
+      "description": "The checks to run, grouped by assessment domain.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "structure": {"$ref": "#/$defs/domain"},
+        "clinical": {"$ref": "#/$defs/domain"},
+        "fidelity": {"$ref": "#/$defs/domain"},
+        "privacy": {
+          "description": "Privacy checks, grouped as in OneLondon's draft framework.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "disclosure": {"$ref": "#/$defs/domain"},
+            "reidentification": {"$ref": "#/$defs/domain"},
+            "synthetic": {"$ref": "#/$defs/domain"}
+          }
+        },
+        "utility": {"$ref": "#/$defs/domain"},
+        "fairness": {"$ref": "#/$defs/domain"}
+      }
+    }
+  },
+  "$defs": {
+    "domain": {
+      "description": "Checks keyed by name. 'enabled: false' turns off the whole domain or group.",
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"}
+      },
+      "additionalProperties": {"$ref": "#/$defs/check"}
+    },
+    "check": {
+      "description": "One check's limits. Other keys are parameters passed to the check.",
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "min": {"type": "number", "description": "Fail below this value."},
+        "max": {"type": "number", "description": "Fail above this value."},
+        "review_below": {"type": "number", "description": "Review below this value (if it passes min)."},
+        "review_above": {"type": "number", "description": "Review above this value (if it passes max)."},
+        "source": {"type": "string", "description": "Where the threshold comes from: a citation, or 'proposal'."}
+      }
+    }
+  }
+}
