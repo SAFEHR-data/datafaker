@@ -16,6 +16,8 @@ from datafaker.proposers.base import (
 )
 from datafaker.providers import DistributionProvider
 
+NumericType = Union[int, float]
+
 # How many distinct values can we have before we consider a
 # choice distribution to be infeasible?
 MAXIMUM_CHOICES = 500

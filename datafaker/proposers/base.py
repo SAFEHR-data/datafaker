@@ -8,7 +8,8 @@ from typing import Any
 
 import mimesis
 import mimesis.locales
-from sqlalchemy import Column, Engine, Join, Table, func, select
+from sqlalchemy import Column, Engine, Join, Table, UniqueConstraint, func, select
+from sqlalchemy.exc import DatabaseError
 from sqlalchemy.orm import aliased
 from sqlalchemy.types import Integer, Numeric, String, TypeEngine
 from typing_extensions import Self
@@ -499,3 +500,22 @@ class ConstantProposerFactory(ProposerFactory):
         if isinstance(c_type, Integer):
             return [ConstantProposer(0)]
         return []
+
+
+@staticmethod
+def has_unique_constraint(columns: list[Column]) -> bool:
+    """Whether exactly this column set is covered by a UNIQUE constraint/index."""
+    if not columns:
+        return False
+    table = columns[0].table
+    column_set = set(columns)
+    for constraint in table.constraints:
+        if (
+            isinstance(constraint, UniqueConstraint)
+            and set(constraint.columns) == column_set
+        ):
+            return True
+    for index in table.indexes:
+        if index.unique and set(index.columns) == column_set:
+            return True
+    return False

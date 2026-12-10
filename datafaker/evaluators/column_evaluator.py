@@ -4,7 +4,7 @@ import string
 from dataclasses import dataclass
 from typing import Any, Sequence
 
-from sqlalchemy import Column, Engine, Table, UniqueConstraint, select
+from sqlalchemy import Column, Engine, Table, select
 from sqlalchemy.types import Date, DateTime, Time
 
 from datafaker.db_utils import is_numeric_sql_type
@@ -17,7 +17,7 @@ from datafaker.evaluators.metrics import (
     canonicalize_value,
 )
 from datafaker.evaluators.statistical_fidelity import StatisticalFidelity
-from datafaker.proposers.base import Proposer, get_column_type
+from datafaker.proposers.base import Proposer, get_column_type, has_unique_constraint
 
 __all__ = ["EvaluationProfile", "ColumnEvaluator", "ColumnStats", "ProposalEvaluation"]
 
@@ -179,7 +179,7 @@ class ColumnEvaluator:  # pylint: disable=too-many-instance-attributes
         # column. Distinct from is_primary_key so the two can be OR'd
         # together (needs_uniqueness) without conflating "is the key" with
         # "must be unique".
-        self.is_unique_constrained = self.is_primary_key or self._has_unique_constraint(
+        self.is_unique_constrained = self.is_primary_key or has_unique_constraint(
             columns
         )
 
@@ -254,24 +254,6 @@ class ColumnEvaluator:  # pylint: disable=too-many-instance-attributes
         else:
             self.statistical_fidelity = None
             self.profile = EvaluationProfile.IDENTIFIER
-
-    @staticmethod
-    def _has_unique_constraint(columns: list[Column]) -> bool:
-        """Whether exactly this column set is covered by a UNIQUE constraint/index."""
-        if not columns:
-            return False
-        table = columns[0].table
-        column_set = set(columns)
-        for constraint in table.constraints:
-            if (
-                isinstance(constraint, UniqueConstraint)
-                and set(constraint.columns) == column_set
-            ):
-                return True
-        for index in table.indexes:
-            if index.unique and set(index.columns) == column_set:
-                return True
-        return False
 
     def evaluate(self, proposer: Proposer) -> ProposalEvaluation:
         """Score one proposer's synthetic data against the sampled real data."""
