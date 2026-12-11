@@ -1,3 +1,5 @@
+"""Test the behavior of the AssessmentContext class."""
+
 from unittest.mock import MagicMock, patch
 
 from sqlalchemy import MetaData

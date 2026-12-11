@@ -1,3 +1,5 @@
+"""Test the behavior of the Outcome class and related logic."""
+
 import pytest
 
 from datafaker.assessment.domains import _SEVERITY, Outcome, gate_outcome
