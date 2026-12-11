@@ -30,7 +30,7 @@ def test_engines_created_on_first_use(
     """Engines are created on first use"""
     context = AssessmentContext(metadata=MetaData(), config={})
 
-    with patch("datafaker.settings.get_settings", return_velue=get_test_settings()):
+    with patch("datafaker.settings.get_settings", return_value=get_test_settings()):
         _ = context.destination_engine
         create_destination.assert_called_once()
         create_source.assert_not_called()
