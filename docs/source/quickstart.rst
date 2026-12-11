@@ -221,72 +221,104 @@ Configuring a column generator has three steps:
 Propose
 ^^^^^^^
 
-``propose`` will provide a list of suitable generators, attempting to list them by relevance (might not do a fantastic job):
+``propose`` lists the generators that suit the column, scores each one against the real data, and recommends one:
 
 .. code-block:: console
 
    (film.length) propose
-   Sample of actual source data: 173,73,172,81,86...
-   1. dist_gen.uniform_ms: (fit: 1.19e-05) 107.55835091131807, 108.68424131615669, 76.18479907993151, 124.02617636581346, 142.3863993456911 ...
-   2. dist_gen.normal: (fit: 0.000109) 94.49927930013584, 69.6024952777228, 101.74949693935817, 22.45166839395958, 76.40908811297868 ...
-   3. dist_gen.choice: (fit: 0.0346) 155, 86, 89, 178, 166 ...
-   4. dist_gen.zipf_choice: (fit: 2) 75, 53, 179, 179, 135 ...
-   5. generic.person.weight: (no fit) 85, 73, 69, 58, 81 ...
-   6. dist_gen.constant: (no fit) None, None, None, None, None ...
+
+
+   Recommended: 9. dist_gen.weighted_choice — best combined score
+
+   Profile: CATEGORICAL  |  Real uniqueness: 0.140  |  '*' marks the recommended row; it and other Pareto front 1 rows (non-dominated alternatives) are colour-highlighted, distinctly from each other, if your theme supports it
+   Score = clamp( (0.70*Fidelity + 0.15*Novelty + 0.15*Diversity + Keyword) x Penalty ,  0, 1 )
+   Keyword: +0.15 for a column-name hint (see Keyword column)
+   Penalty = resample_penalty x self_duplication_penalty (see Copies / Synth.Uniq columns)
+      resample_penalty (1 - real_uniqueness x copy_fraction): every generator (numeric column)
+      self_duplication_penalty (1 - real_uniqueness x (1 - synthetic_uniqueness)): floored at 0.4 (no PK/UNIQUE constraint)
+   Showing 5 of 20 candidates (Pareto front 1 only). Run 'propose all' to see the rest.
+   +----+--------------------------+-------+----------+---------+----------+----------+-----------+--------+------------+---------+
+   | #  |         Proposer         | Front |  Score   | Keyword | Fidelity | Novelty  | Diversity | Copies | Uniqueness | Penalty |
+   +----+--------------------------+-------+----------+---------+----------+----------+-----------+--------+------------+---------+
+   | 6  |    dist_gen.lognormal    |   1   | 0.298747 |         | 0.000000 | 1.000000 |  0.991647 | 0.000  |   1.000    |  1.000  |
+   | 7  |     dist_gen.normal      |   1   | 0.298747 |         | 0.000000 | 1.000000 |  0.991647 | 0.000  |   1.000    |  1.000  |
+   | 8  |   dist_gen.uniform_ms    |   1   | 0.298747 |         | 0.000000 | 1.000000 |  0.991647 | 0.000  |   1.000    |  1.000  |
+   | *9 | dist_gen.weighted_choice |   1   | 0.632242 |         | 1.000000 | 0.000000 |  1.000000 | 1.000  |   0.035    |  0.744  |
+   | 20 |  generic.person.weight   |   1   | 0.390637 |         | 0.489275 | 0.150943 |  0.993284 | 0.846  |   0.013    |  0.760  |
+   +----+--------------------------+-------+----------+---------+----------+----------+-----------+--------+------------+---------+
+
+
+   Sample of actual source data: 134; 172; 161; 129; 136...
+   6. dist_gen.lognormal: 76.73175792677556; 98.45224494656524; 67.3969366005362; 94.84186472825678; 120.01028842732943 ...
+   7. dist_gen.normal: 67.42978061566976; 84.0487601393896; 103.19887097859709; 95.59059365983668; 65.79939079651336 ...
+   8. dist_gen.uniform_ms: 92.29002198430373; 70.06511923546694; 177.16296307233063; 76.45440799571189; 155.02781080520435 ...
+   9. dist_gen.weighted_choice: 68; 160; 65; 74; 181 ...
+   20. generic.person.weight: 46; 49; 83; 67; 66 ...
    (film.length)
 
-Here we can see the first line is a small sample of data from the real column in the source database.
-The other lines have four elements:
+The ``Recommended`` line names the generator datafaker suggests. The lines under it explain how the score is worked out.
 
-* ``3.`` is the number of the generator, we will need that later!
-* ``dist_gen.choice`` is the name of the generator
-* ``(fit: 0.0346)`` is a measure of how good datafaker thinks the generator is (not necessarily a very good measure)
-* ``155, 86, 89, 178, 166 ...`` is a sample of data from this generator
+The table has one row per generator:
+
+* ``#`` is the number of the generator. We will need it later, for ``compare`` and ``set``. Generators are numbered in alphabetical order of their names, so
+  the numbers stay the same each time you run ``propose`` on the same data.
+* ``Proposer`` is the name of the generator.
+* ``Score`` combines how closely the generator matches the real data
+  (``Fidelity``) with ``Novelty`` and ``Diversity``; higher is better. ``*``
+  marks the recommended generator.
+* ``Front`` is the generator's Pareto front: ``1`` means no other generator is
+  better on all of fidelity, novelty and diversity at once.
+
+The other columns are explained in :ref:`evaluating-and-ranking-proposals`.
+By default ``propose`` shows only the front-1 generators and the
+recommendation; ``propose all`` shows every candidate.
+
+Below the table is a small sample of data from the real column in the source
+database, followed by a sample from each generator shown.
 
 For more information, we need the next command, ``compare``.
 
 Compare
 ^^^^^^^
 
-In the previous example, we might consider that ``1``, ``2``, ``3`` and ``4`` are worth investigating further, so we try:
+In the previous example, we might consider that ``7``, ``9`` and ``20`` are worth investigating further, so we try:
 
 .. code-block:: console
 
-   (film.length) compare 1 2 3 4
+   (film.length) compare 7 9 20
    Not private
-   1. dist_gen.uniform_ms requires the following data from the source database:
-   SELECT AVG(length) AS mean__length, STDDEV(length) AS stddev__length FROM film; providing the following values: [Decimal('115.2720000000000000'), Decimal('40.4263318185598470')]
-   2. dist_gen.normal requires the following data from the source database:
-   SELECT AVG(length) AS mean__length, STDDEV(length) AS stddev__length FROM film; providing the following values: [Decimal('115.2720000000000000'), Decimal('40.4263318185598470')]
-   3. dist_gen.choice requires the following data from the source database:
-   SELECT length AS value FROM film GROUP BY value ORDER BY COUNT(length) DESC; providing the following values: [[85, 179, 112, 84, 74, 100, 73, 102, 48, 122, 92, 139, 114, 61, 107, 75, 181, 176, 178, 80, 185, 135, 63, 50, 137, 136, 59, 53, 152, 110, 103, 161, 126, 64, 153, 147, 120, 172, 121, 144, 150, 67, 60, 184, 93, 132, 98, 99, 118, 171, 113, 58, 71, 51, 70, 52, 101, 180, 115, 65, 173, 82, 125, 57, 151, 163, 167, 109, 111, 123, 128, 142, 141, 154, 47, 76, 145, 148, 129, 143, 157, 79, 182, 54, 83, 91, 130, 69, 87, 169, 78, 159, 158, 155, 119, 160, 106, 62, 177, 104, 174, 105, 89, 149, 175, 138, 77, 134, 133, 162, 146, 117, 166, 68, 46, 127, 183, 108, 140, 49, 56, 165, 131, 90, 86, 97, 164, 170, 94, 116, 72, 156, 124, 88, 168, 81, 95, 96, 55, 66]]
-   4. dist_gen.zipf_choice requires the following data from the source database:
-   SELECT length AS value FROM film GROUP BY value ORDER BY COUNT(length) DESC; providing the following values: [[85, 179, 112, 84, 74, 100, 73, 102, 48, 122, 92, 139, 114, 61, 107, 75, 181, 176, 178, 80, 185, 135, 63, 50, 137, 136, 59, 53, 152, 110, 103, 161, 126, 64, 153, 147, 120, 172, 121, 144, 150, 67, 60, 184, 93, 132, 98, 99, 118, 171, 113, 58, 71, 51, 70, 52, 101, 180, 115, 65, 173, 82, 125, 57, 151, 163, 167, 109, 111, 123, 128, 142, 141, 154, 47, 76, 145, 148, 129, 143, 157, 79, 182, 54, 83, 91, 130, 69, 87, 169, 78, 159, 158, 155, 119, 160, 106, 62, 177, 104, 174, 105, 89, 149, 175, 138, 77, 134, 133, 162, 146, 117, 166, 68, 46, 127, 183, 108, 140, 49, 56, 165, 131, 90, 86, 97, 164, 170, 94, 116, 72, 156, 124, 88, 168, 81, 95, 96, 55, 66]]
-   +--------+------------------------+--------------------+--------------------+-------------------------+
-   | source | 1. dist_gen.uniform_ms | 2. dist_gen.normal | 3. dist_gen.choice | 4. dist_gen.zipf_choice |
-   +--------+------------------------+--------------------+--------------------+-------------------------+
-   |   60   |   46.632794372002664   | 87.89991176975211  |         96         |            59           |
-   |   56   |   96.17573671882317    | 143.27403823693294 |        145         |            67           |
-   |  167   |   158.2777826396661    | 69.60827255211873  |         99         |           107           |
-   |  160   |   48.91052171988566    | 101.08450212269153 |        108         |            85           |
-   |   64   |   151.7534973807259    | 46.65796712446469  |        106         |           136           |
-   |  138   |   92.64980389758904    | 129.6901021567232  |        109         |           122           |
-   |  109   |   62.851359423566414   | 96.26116817758401  |        158         |            85           |
-   |   74   |   68.29348043746441    | 33.58822018478509  |         85         |            84           |
-   |   75   |   123.84806734660017   |  91.6033632909829  |         53         |            61           |
-   |  143   |   59.016661941662406   | 175.02921918869674 |         62         |           181           |
-   |   62   |    77.0672702141529    | 153.55365499492189 |        185         |           147           |
-   |   75   |   126.53040995684793   | 137.32698597697157 |        102         |           179           |
-   |  162   |   125.58699420416819   | 113.8898812686725  |         94         |            85           |
-   |  157   |   96.93359267654796    | 61.654471841517044 |         97         |           180           |
-   |  117   |   181.0134365019266    | 91.93492164429024  |         57         |            85           |
-   |   61   |   75.68573964087891    | 115.79796856358605 |        141         |           102           |
-   |   73   |   85.37110501852806    | 141.1104329209363  |         51         |           137           |
-   |  110   |   136.56146532743944   | 112.04603094742818 |        127         |           139           |
-   |   67   |   152.49478264537873   | 146.82247056721147 |         51         |            74           |
-   |  109   |   129.69326718355967   | 111.24264422243346 |         61         |            85           |
-   +--------+------------------------+--------------------+--------------------+-------------------------+
-   (film.length)
+   7. dist_gen.normal requires the following data from the source database:
+   SELECT avg(film.length) AS mean__length, STDDEV(film.length) AS stddev__length FROM "film"; providing the following values: [Decimal('115.2720000000000000'), Decimal('40.4263318185598470')]
+   9. dist_gen.weighted_choice requires the following data from the source database:
+   SELECT _counted.value, _counted.count
+   FROM (SELECT film.length AS value, count(film.length) AS count
+   FROM film
+   WHERE film.length IS NOT NULL GROUP BY film.length) AS _counted ORDER BY _counted.count DESC; providing the following values: [{'value': 85, 'count': 17}, {'value': 84, 'count': 13}, {'value': 112, 'count': 13}, ... ]
+   20. generic.person.weight requires no data from the source database.
+   +--------+--------------------+-----------------------------+---------------------------+
+   | source | 7. dist_gen.normal | 9. dist_gen.weighted_choice | 20. generic.person.weight |
+   +--------+--------------------+-----------------------------+---------------------------+
+   |   98   | 106.95609952517081 |             118             |             77            |
+   |  105   | 56.69833242034514  |              63             |             62            |
+   |  121   | 140.26358838704812 |              74             |             87            |
+   |  116   | 86.48315126211257  |              68             |             65            |
+   |  154   | 118.13934579283352 |             111             |             68            |
+   |  184   |  90.0758587432224  |             162             |             54            |
+   |  150   | 111.17396860768744 |              50             |             73            |
+   |  107   | 175.55299315506792 |             177             |             47            |
+   |   86   | 131.8213631509741  |             139             |             73            |
+   |  110   | 137.02136611094215 |             172             |             87            |
+   |  152   | 104.94582843662579 |             180             |             61            |
+   |  127   | 142.51946379637212 |              87             |             67            |
+   |   79   | 124.12307319575395 |             123             |             39            |
+   |   75   | 161.02097495638554 |              78             |             38            |
+   |   99   | 65.50525561010494  |             153             |             88            |
+   |  157   | 141.55203547986764 |             100             |             78            |
+   |  127   | 185.59161442551576 |             174             |             61            |
+   |  118   |  92.9720693776292  |              87             |             72            |
+   |  114   |  67.3809138299292  |             169             |             48            |
+   |  181   | 134.87559965738228 |              80             |             67            |
+   +--------+--------------------+-----------------------------+---------------------------+
 
 The first line is telling us whether the table is Primary Private (``private`` in ``configure-tables``), Secondary Private (refers to a Primary Private table) or Not Private.
 The next lines tell us, for each generator we chose, the query it needs running on the database and what data that results in.
@@ -295,7 +327,7 @@ The table below that is a sample from the source database and each generator.
 Set and unset
 ^^^^^^^^^^^^^
 
-Say we decide on generator 2, we can set this with ``set 2``.
+Say we decide on generator 9, we can set this with ``set 9``.
 ``unset`` removes any previously set generator.
 
 Short commands
