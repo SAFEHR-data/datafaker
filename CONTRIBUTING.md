@@ -4,8 +4,7 @@
 
 Please install the following software on your workstation:
 
-1. [Poetry](https://python-poetry.org/docs/#installation).
-1. [Pre-commit](https://pre-commit.com/#install).
+1. [Poetry](https://python-poetry.org/docs/#installation) version 2.2 or newer.
 1. [PostgreSQL](https://postgresapp.com).
 
 ## Setting up your development environment
@@ -28,29 +27,31 @@ Please install the following software on your workstation:
 1. Install the git hook scripts. They will run whenever you perform a commit:
 
     ```bash
-    pre-commit install --install-hooks
+    poetry run pre-commit install --install-hooks
     ```
 
-    *To execute the hooks before a commit, run `pre-commit run --all-files`.*
+    *To execute the hooks before a commit, run `poetry run pre-commit run --all-files`.*
 
-1. Finally, activate the Poetry shell. Now you're ready to play with the code:
+1. If you need (or prefer) to activate the Poetry virtual environment, run:
 
     ```bash
-    poetry shell
+    poery env activate
     ```
+
+    though it's not mandatory.
 
 ## Running unit tests
 
-Executing unit tests is straightforward. For example inside a Poetry shell you can run:
-
-```bash
-pytest -rs
-```
-
-or outside:
+Executing unit tests is straightforward:
 
 ```bash
 poetry run pytest -rs
+```
+
+If you also want coverage reportng:
+
+```bash
+poetry run pytest -rs --cov=datafaker --cov-report=term-missing
 ```
 
 ## Building documentation locally
