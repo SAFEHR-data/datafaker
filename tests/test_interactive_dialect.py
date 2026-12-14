@@ -1,4 +1,5 @@
 """Tests for dialect-correct SQL in interactive shell methods."""
+
 # pylint: disable=protected-access
 import unittest
 from unittest.mock import MagicMock

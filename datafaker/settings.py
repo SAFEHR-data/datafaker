@@ -14,6 +14,7 @@ Functions:
     get_settings() -> Settings
 
 """
+
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Optional

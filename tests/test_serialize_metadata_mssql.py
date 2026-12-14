@@ -1,4 +1,5 @@
 """Tests for MS-SQL type support in datafaker.serialize_metadata."""
+
 # pylint: disable=missing-function-docstring
 import unittest
 

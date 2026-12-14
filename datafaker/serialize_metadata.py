@@ -1,4 +1,5 @@
 """Convert between a Python dict describing a database schema and a SQLAlchemy MetaData."""
+
 import typing
 from collections.abc import Callable, Mapping
 from functools import partial
@@ -400,7 +401,7 @@ def should_ignore_fk(tables_dict: dict[str, TableT], fk: str) -> bool:
     :param tables_dict: The ``tables`` value from ``config.yaml``.
     :param fk: The name of the foreign key.
     """
-    (table, _column) = split_column_full_name(fk)
+    table, _column = split_column_full_name(fk)
     # FK targets may be schema-qualified (e.g. "mimic100.concept").
     # Try the fully-qualified name first so users can be explicit in config
     # (e.g. "mimic100.concept: ignore: true"); fall back to the bare table

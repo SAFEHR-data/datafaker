@@ -1,4 +1,5 @@
 """Module for the UniqueGenerator class."""
+
 from typing import Any, Callable, List, Optional, Set
 
 import sqlalchemy as sqla

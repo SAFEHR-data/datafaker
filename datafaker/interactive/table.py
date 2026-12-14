@@ -313,12 +313,10 @@ to exit this program."""
             new_name_column = args[1]
             args = []
         if args:
-            self.print(
-                f"""Did not understand these arguments.
+            self.print(f"""Did not understand these arguments.
 Correct formats are:
 {new_type.value}  -- just set the type to {type_name}
-{new_type.value} name ColumnName  -- set the type and the naming column of the table"""
-            )
+{new_type.value} name ColumnName  -- set the type and the naming column of the table""")
         entry.new_type = new_type
         entry.new_name_column = new_name_column
         self.print("Table {} set as {}", self.table_name(), type_name)
@@ -445,12 +443,10 @@ Correct formats are:
             min_length = int(args[arg_index])
             arg_index += 1
         if arg_index != len(args):
-            self.print(
-                """Did not understand these arguments
+            self.print("""Did not understand these arguments
 The format is 'data [entries] [column-name [minimum-length]]' where [] means optional text.
 Type 'columns' to find out valid column names for this table.
-Type 'help data' for examples."""
-            )
+Type 'help data' for examples.""")
             return
         if column is None:
             if number is None:
