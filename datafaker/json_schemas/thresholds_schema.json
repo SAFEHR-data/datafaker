@@ -59,12 +59,10 @@
     "domains": {
       "description": "The checks to run, grouped by assessment domain.",
       "type": "object",
-      "additionalProperties": {
-        "anyOf": [
-          {"$ref": "#/$defs/domain"},
-          {"$ref": "#/$defs/grouped_domain"}
-        ]
-      }
+      "properties": {
+        "privacy": {"$ref": "#/$defs/grouped_domain"}
+      },
+      "additionalProperties": {"$ref": "#/$defs/domain"}
     }
   },
   "$defs": {
