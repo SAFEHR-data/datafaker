@@ -59,28 +59,23 @@
     "domains": {
       "description": "The checks to run, grouped by assessment domain.",
       "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "structure": {"$ref": "#/$defs/domain"},
-        "clinical": {"$ref": "#/$defs/domain"},
-        "fidelity": {"$ref": "#/$defs/domain"},
-        "privacy": {
-          "description": "Privacy checks, grouped as in OneLondon's draft framework.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": {"type": "boolean"},
-            "disclosure": {"$ref": "#/$defs/domain"},
-            "reidentification": {"$ref": "#/$defs/domain"},
-            "synthetic": {"$ref": "#/$defs/domain"}
-          }
-        },
-        "utility": {"$ref": "#/$defs/domain"},
-        "fairness": {"$ref": "#/$defs/domain"}
+      "additionalProperties": {
+        "anyOf": [
+          {"$ref": "#/$defs/domain"},
+          {"$ref": "#/$defs/grouped_domain"}
+        ]
       }
     }
   },
   "$defs": {
+    "grouped_domain": {
+      "description": "Groups of checks within a domain.",
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"}
+      },
+      "additionalProperties": {"$ref": "#/$defs/domain"}
+    },
     "domain": {
       "description": "Checks keyed by name. 'enabled: false' turns off the whole domain or group.",
       "type": "object",

@@ -11,7 +11,7 @@ from jsonschema.exceptions import ValidationError
 from jsonschema.validators import validate
 from typer import Exit
 
-from datafaker.assessment.domains import PRIVACY_GROUPS, Domain
+from datafaker.assessment.domains import DOMAIN_GROUPS, Domain
 from datafaker.utils import logger
 
 THRESHOLDS_SCHEMA_PATH: Final[Path] = (
@@ -79,13 +79,26 @@ def parse_checks(domains: Mapping[str, Any]) -> list[CheckSpec]:
     """
     specs: list[CheckSpec] = []
     for domain_name, checks in domains.items():
-        domain = Domain(domain_name)
-        if domain is Domain.PRIVACY:
-            privacy_enabled = checks.get("enabled", True)
-            for group in PRIVACY_GROUPS:
+        try:
+            domain = Domain(domain_name)
+        except ValueError as exc:
+            logger.error("Unknown assessment domain: %s", domain_name)
+            raise Exit(1) from exc
+        groups = DOMAIN_GROUPS.get(domain)
+        if groups is not None:
+            unknown_groups = [
+                group for group in checks if group != "enabled" and group not in groups
+            ]
+            if unknown_groups:
+                logger.error(
+                    "Unknown %s groups: %s", domain.value, ", ".join(unknown_groups)
+                )
+                raise Exit(1)
+            domain_enabled = checks.get("enabled", True)
+            for group in groups:
                 if group in checks:
                     specs.extend(
-                        _domain_checks(domain, checks[group], group, privacy_enabled)
+                        _domain_checks(domain, checks[group], group, domain_enabled)
                     )
         else:
             specs.extend(_domain_checks(domain, checks, None, True))
@@ -128,6 +141,11 @@ def load_thresholds(path: Path) -> ThresholdConfig:
         raise Exit(1) from exc
     data = yaml.safe_load(raw)
     schema = json.loads(THRESHOLDS_SCHEMA_PATH.read_text(encoding="utf-8"))
+    domains_schema = schema["properties"]["domains"]
+    domains_schema["properties"] = {
+        domain.value: {"$ref": "#/$defs/grouped_domain"} for domain in DOMAIN_GROUPS
+    }
+    domains_schema["additionalProperties"] = {"$ref": "#/$defs/domain"}
     try:
         validate(data, schema)
     except ValidationError as exc:
