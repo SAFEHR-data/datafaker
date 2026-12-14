@@ -21,19 +21,19 @@ class Domain(str, Enum):
 
 
 _DOMAIN_LABELS = {
-    Domain.STRUCTURE: "1 Structure and data quality",
-    Domain.CLINICAL: "2 Clinical and temporal validity",
-    Domain.FIDELITY: "3 Statistical fidelity",
-    Domain.PRIVACY: "4 Privacy and disclosure risk",
-    Domain.UTILITY: "5 Analytical utility",
-    Domain.FAIRNESS: "6 Fairness and subgroups",
+    Domain.STRUCTURE: "Structure and data quality",
+    Domain.CLINICAL: "Clinical and temporal validity",
+    Domain.FIDELITY: "Statistical fidelity",
+    Domain.PRIVACY: "Privacy and disclosure risk",
+    Domain.UTILITY: "Analytical utility",
+    Domain.FAIRNESS: "Fairness and subgroups",
 }
 
 #: Subsections of the privacy domain
 PRIVACY_GROUPS: dict[str, str] = {
-    "disclosure": "4a Disclosure risk",
-    "reidentification": "4b Re-identification risk",
-    "synthetic": "4c Synthetic-data privacy",
+    "disclosure": "Disclosure risk",
+    "reidentification": "Re-identification risk",
+    "synthetic": "Synthetic-data privacy",
 }
 
 
