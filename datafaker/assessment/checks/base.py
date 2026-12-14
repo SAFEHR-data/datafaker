@@ -1,5 +1,6 @@
 """Base classes for assessment checks and their results."""
 
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Mapping, Optional, Union
@@ -47,8 +48,10 @@ class Threshold:
         :return: FAIL outside the hard limits, REVIEW inside a review band,
             otherwise PASS.
         """
-        if value != value:
-            # NaN values should always fail checks
+        if value is None or not math.isfinite(value):
+            # NaN or inifinte values should always fail checks
+            # None may be used for missing values which may not necessarily be
+            # failures. But for now return FAIL for None values.
             return Outcome.FAIL
         if self.min is not None and value < self.min:
             return Outcome.FAIL
