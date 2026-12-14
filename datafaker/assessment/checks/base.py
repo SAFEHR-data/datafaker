@@ -49,7 +49,7 @@ class Threshold:
             otherwise PASS.
         """
         if value is None or not math.isfinite(value):
-            # NaN or inifinte values should always fail checks
+            # NaN or infinite values should always fail checks
             # None may be used for missing values which may not necessarily be
             # failures. But for now return FAIL for None values.
             return Outcome.FAIL
