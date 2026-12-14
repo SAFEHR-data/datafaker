@@ -1,0 +1,75 @@
+# Example assessment thresholds for `datafaker assess`.
+#
+# These values are EXAMPLES, not approved limits. Most come from OneLondon's
+# draft evaluation framework; each check's `source` says where its number
+# comes from. The body that approves releases (e.g. Information Governance)
+# should own this file, review every value and set `approved: true`.
+#
+# min / max:                 fail outside these limits
+# review_below / review_above: pass, but flag for a person to review
+# enabled: false             skip a check, a privacy group or a domain
+
+profile: example
+version: "0.1"
+approved: false
+
+# The table with one row per patient, used for the per-patient view.
+entity:
+  table: person
+  id_column: person_id
+
+# Share of real patients kept out of make-stats, for holdout comparisons.
+holdout:
+  fraction: 0.2
+
+quasi_identifiers: [year_of_birth, gender_concept_id]
+sensitive_columns: []
+
+domains:
+  structure:
+    primary_key_uniqueness:
+      min: 1.0
+      source: "Database integrity: no duplicate keys"
+    referential_integrity:
+      min: 1.0
+      source: "Database integrity: every foreign key resolves"
+    completeness:
+      min: 1.0
+      source: "Database integrity: no nulls in non-nullable columns"
+
+  fidelity:
+    distribution_similarity:
+      min: 0.95
+      review_below: 0.97
+      source: "OneLondon draft; no published threshold"
+    correlation_preservation:
+      enabled: false
+      min: 0.90
+      source: "OneLondon draft; awaiting definition"
+
+  privacy:
+    disclosure:
+      exact_match_rate:
+        max: 0.0
+        source: "SDMetrics NewRowSynthesis; no published pass mark"
+      membership_inference_auc:
+        max: 0.55
+        source: "OneLondon draft; 0.5 = random guessing"
+    reidentification:
+      k_anonymity:
+        min: 10
+        review_below: 15
+        source: "EMA / Health Canada re-identification risk 0.09 (about k = 11)"
+      l_diversity:
+        min: 2
+        source: "OneLondon draft; Machanavajjhala et al. give no value"
+    synthetic:
+      dcr_share:
+        max: 0.55
+        source: "Platzer & Reutterer 2021; about 0.5 expected"
+      nndr:
+        min: 0.5
+        source: "Proposal; compare with holdout"
+
+  utility:
+    enabled: false
