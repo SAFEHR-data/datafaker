@@ -44,6 +44,11 @@ Snowflake
 Currently experimental support. If the input database includes the type ``TIMEZONE_LTZ`` (or equivalent)
 then the output database must also be a Snowflake database.
 
+The Snowflake Python Connector 5.x changes authentication token caching and disables certificate
+revocation checking by default. Review Snowflake's `upgrade guide
+<https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-upgrade>`_
+and configure CRL checking if required by your security policy.
+
 Other
 ^^^^^
 
