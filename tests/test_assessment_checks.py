@@ -143,6 +143,18 @@ def test_missing_thresholds_file(
     assert "make-thresholds" not in caplog.text
 
 
+def test_malformed_thresholds_yaml(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Malformed YAML reports the file and exits with an error."""
+    path = tmp_path / "malformed.yaml"
+    path.write_text("domains: [unclosed", encoding="utf-8")
+    with pytest.raises(Exit) as exc_info:
+        load_thresholds(path)
+    assert exc_info.value.exit_code == 1
+    assert f"Threshold file '{path}' is not valid YAML:" in caplog.text
+
+
 def test_another_domain_can_have_groups(tmp_path: Path) -> None:
     """A grouped domain can be configured without changing the schema."""
     data: dict[str, Any] = {

@@ -114,7 +114,11 @@ def load_thresholds(path: Path) -> ThresholdConfig:
     except FileNotFoundError as exc:
         logger.error("Threshold file '%s' not found.", path)
         raise Exit(1) from exc
-    data = yaml.safe_load(raw)
+    try:
+        data = yaml.safe_load(raw)
+    except yaml.YAMLError as exc:
+        logger.error("Threshold file '%s' is not valid YAML: %s", path, exc)
+        raise Exit(1) from exc
     schema = json.loads(THRESHOLDS_SCHEMA_PATH.read_text(encoding="utf-8"))
     domains_schema = schema["properties"]["domains"]
     domains_schema["properties"] = {
