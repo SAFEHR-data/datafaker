@@ -1,4 +1,5 @@
 """Row generators for the CC HIC OMOP schema."""
+
 import datetime as dt
 from typing import Optional, Union, cast
 

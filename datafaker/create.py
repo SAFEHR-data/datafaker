@@ -1,4 +1,5 @@
 """Functions and classes to create and populate the target database."""
+
 from collections import Counter
 from pathlib import Path
 from typing import Any, Generator, Iterable, Iterator, Mapping, Sequence, Tuple

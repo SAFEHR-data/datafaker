@@ -1,4 +1,5 @@
-""" Tests for the configure-generators role command. """
+"""Tests for the configure-generators role command."""
+
 from collections.abc import MutableMapping
 from typing import Any
 

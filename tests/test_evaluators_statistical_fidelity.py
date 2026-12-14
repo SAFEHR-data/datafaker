@@ -1,4 +1,5 @@
 """Unit tests for datafaker.evaluators.statistical_fidelity."""
+
 from datetime import datetime
 
 from sqlalchemy import Column, DateTime, Integer, MetaData, String, Table, create_engine

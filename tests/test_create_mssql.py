@@ -1,4 +1,5 @@
 """Tests for MS-SQL DDL compilation in datafaker.create."""
+
 import unittest
 
 from sqlalchemy import Column, ForeignKey, Integer, MetaData, Table

@@ -1,4 +1,5 @@
 """Entrypoint for the datafaker package."""
+
 from dataclasses import dataclass
 from enum import Enum
 

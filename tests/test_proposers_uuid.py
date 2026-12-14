@@ -1,4 +1,5 @@
 """Unit tests for the UUID proposer."""
+
 import uuid as uuid_lib
 
 from sqlalchemy import Column, MetaData, String, Table, create_engine
