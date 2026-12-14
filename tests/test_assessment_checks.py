@@ -53,6 +53,10 @@ def test_gate_takes_worst_outcome_that_ran() -> None:
         {"rows": [1, 2]},
         {"columns": {"a": [1, 2]}},
         {"numpy array": numpy.array([1, 2])},
+        # For now, we fail on numpy scalars too fix this if we decide to allow them
+        {"numpy 32 bit float": numpy.float32(1.0)},
+        {"numpy 32 bit int": numpy.int32(1)},
+        {"numpy 64 bit int": numpy.int64(1)},
     ],
 )
 def test_check_result_rejects_non_scalar_details(bad_details: Any) -> None:
@@ -76,7 +80,6 @@ def test_check_result_rejects_non_scalar_details(bad_details: Any) -> None:
         {"bool": False},
         {"none": None},
         {"numpy": numpy.float64(1.0)},
-        {"numpy": numpy.int64(1)},
     ],
 )
 def test_check_result_accepts_valid_details(good_details: Any) -> None:
