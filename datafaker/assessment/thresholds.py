@@ -17,9 +17,6 @@ from datafaker.utils import logger
 THRESHOLDS_SCHEMA_PATH: Final[Path] = (
     Path(__file__).parent.parent / "json_schemas/thresholds_schema.json"
 )
-EXAMPLE_THRESHOLDS_PATH: Final[Path] = (
-    Path(__file__).parent / "defaults/example_thresholds.yaml"
-)
 
 
 @dataclass(frozen=True)
@@ -115,9 +112,7 @@ def load_thresholds(path: Path) -> ThresholdConfig:
     try:
         raw = path.read_bytes()
     except FileNotFoundError as exc:
-        logger.error(
-            "Threshold file '%s' not found. Run make-thresholds to create one.", path
-        )
+        logger.error("Threshold file '%s' not found.", path)
         raise Exit(1) from exc
     data = yaml.safe_load(raw)
     schema = json.loads(THRESHOLDS_SCHEMA_PATH.read_text(encoding="utf-8"))

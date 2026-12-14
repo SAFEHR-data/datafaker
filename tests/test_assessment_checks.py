@@ -132,6 +132,17 @@ def test_load_example_thresholds() -> None:
     assert any(check.name == "primary_key_uniqueness" for check in config.checks)
 
 
+def test_missing_thresholds_file(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A missing file reports an error without suggesting an unavailable command."""
+    path = tmp_path / "missing.yaml"
+    with pytest.raises(Exit):
+        load_thresholds(path)
+    assert f"Threshold file '{path}' not found." in caplog.text
+    assert "make-thresholds" not in caplog.text
+
+
 def test_another_domain_can_have_groups(tmp_path: Path) -> None:
     """A grouped domain can be configured without changing the schema."""
     data: dict[str, Any] = {
@@ -148,7 +159,11 @@ def test_another_domain_can_have_groups(tmp_path: Path) -> None:
             "temporal",
             "example",
         )
-        data["domains"]["clinical"]["temporal"]["example"]["min"] = "invalid"
-        path.write_text(yaml.safe_dump(data), encoding="utf-8")
+        invalid_data = {
+            "profile": "test",
+            "version": "1",
+            "domains": {"clinical": {"temporal": {"example": {"min": "invalid"}}}},
+        }
+        path.write_text(yaml.safe_dump(invalid_data), encoding="utf-8")
         with pytest.raises(Exit):
             load_thresholds(path)
