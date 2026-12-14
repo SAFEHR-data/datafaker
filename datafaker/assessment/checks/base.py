@@ -47,6 +47,9 @@ class Threshold:
         :return: FAIL outside the hard limits, REVIEW inside a review band,
             otherwise PASS.
         """
+        if value != value:
+            # NaN values should always fail checks
+            return Outcome.FAIL
         if self.min is not None and value < self.min:
             return Outcome.FAIL
         if self.max is not None and value > self.max:
