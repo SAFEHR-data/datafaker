@@ -1,4 +1,5 @@
 """Tests for the base module."""
+
 import os
 from pathlib import Path
 

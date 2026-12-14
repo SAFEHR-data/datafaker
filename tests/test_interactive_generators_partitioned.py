@@ -1,4 +1,5 @@
 """Tests for null-partitioned generators."""
+
 from collections.abc import MutableMapping
 from dataclasses import dataclass
 from typing import Any

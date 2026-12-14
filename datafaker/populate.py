@@ -1,4 +1,5 @@
 """Put the generated values into the database, obeying other restrictions."""
+
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass
 from typing import Any

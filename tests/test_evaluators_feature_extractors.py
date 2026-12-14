@@ -1,4 +1,5 @@
 """Unit tests for datafaker.evaluators.feature_extractors."""
+
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 

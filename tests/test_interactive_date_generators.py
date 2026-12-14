@@ -1,4 +1,5 @@
-""" Tests for the configure-generators command. """
+"""Tests for the configure-generators command."""
+
 import sys
 from collections.abc import MutableMapping
 from importlib import resources

@@ -1,4 +1,5 @@
 """Tests for the settings module."""
+
 from unittest import mock
 
 from datafaker.settings import SettingsError, get_destination_dsn, get_source_dsn

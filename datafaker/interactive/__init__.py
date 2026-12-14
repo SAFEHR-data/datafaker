@@ -1,4 +1,5 @@
 """Interactive configuration commands."""
+
 import csv
 import itertools
 from collections.abc import Mapping, MutableMapping
