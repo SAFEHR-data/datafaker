@@ -117,12 +117,19 @@ def test_domain_and_privacy_group_validation(
         yaml.safe_dump({"profile": "test", "version": "1", "domains": domains}),
         encoding="utf-8",
     )
-    with patch("datafaker.assessment.thresholds.validate_check_names"):
-        if valid:
-            assert len(load_thresholds(path).checks) == 1
-        else:
-            with pytest.raises(Exit):
-                load_thresholds(path)
+    if valid:
+        assert len(load_thresholds(path).checks) == 1
+    else:
+        with pytest.raises(Exit):
+            load_thresholds(path)
+
+
+def test_load_example_thresholds() -> None:
+    """The example thresholds can be loaded without a check registry."""
+    path = Path(__file__).resolve().parent.parent / "thresholds.yaml"
+    config = load_thresholds(path)
+    assert config.profile == "example"
+    assert any(check.name == "primary_key_uniqueness" for check in config.checks)
 
 
 def test_another_domain_can_have_groups(tmp_path: Path) -> None:
@@ -132,10 +139,7 @@ def test_another_domain_can_have_groups(tmp_path: Path) -> None:
         "version": "1",
         "domains": {"clinical": {"temporal": {"example": {"min": 1}}}},
     }
-    with (
-        patch("datafaker.assessment.thresholds.validate_check_names"),
-        patch.dict(DOMAIN_GROUPS, {Domain.CLINICAL: {"temporal": "Temporal"}}),
-    ):
+    with patch.dict(DOMAIN_GROUPS, {Domain.CLINICAL: {"temporal": "Temporal"}}):
         path = tmp_path / "thresholds.yaml"
         path.write_text(yaml.safe_dump(data), encoding="utf-8")
         check = load_thresholds(path).checks[0]

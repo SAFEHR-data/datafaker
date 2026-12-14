@@ -105,26 +105,6 @@ def parse_checks(domains: Mapping[str, Any]) -> list[CheckSpec]:
     return specs
 
 
-def validate_check_names(specs: list[CheckSpec]) -> None:
-    """
-    Exit with an error if the file names a check datafaker does not have.
-
-    :param specs: The checks from a threshold file.
-    """
-    # Imported here: the check registry imports every check module.
-    # pylint: disable=import-outside-toplevel
-    from datafaker.assessment.checks import get_check_class
-
-    unknown = [
-        f"{s.domain.value}{'.' + s.group if s.group else ''}.{s.name}"
-        for s in specs
-        if get_check_class(s.domain, s.group, s.name) is None
-    ]
-    if unknown:
-        logger.error("Unknown checks in the threshold file: %s", ", ".join(unknown))
-        raise Exit(1)
-
-
 def load_thresholds(path: Path) -> ThresholdConfig:
     """
     Load, validate and parse a threshold file.
@@ -152,7 +132,6 @@ def load_thresholds(path: Path) -> ThresholdConfig:
         logger.error("The threshold file is invalid: %s", exc.message)
         raise Exit(1) from exc
     checks = parse_checks(data["domains"])
-    validate_check_names(checks)
     return ThresholdConfig(
         profile=data["profile"],
         version=data["version"],
