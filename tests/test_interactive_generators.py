@@ -3,7 +3,6 @@ import copy
 import re
 from collections.abc import MutableMapping
 from typing import Any, Iterable
-from unittest import SkipTest
 
 from pytest import mark
 from sqlalchemy import select
@@ -12,7 +11,6 @@ from datafaker.interactive.base import DbCmd
 from datafaker.interactive.generators import GeneratorCmd
 from tests.utils import (
     DuckDbMixin,
-    DuckTestDb,
     GeneratesDBTestCase,
     MsSqlMixin,
     RequiresDBTestCase,
@@ -759,8 +757,6 @@ class GeneratorTests(GeneratesDBTestCase):
 
     def test_varchar_ns_are_truncated(self) -> None:
         """Tests that mimesis generators for VARCHAR(N) truncate to N characters"""
-        if self.database_type is DuckTestDb:
-            raise SkipTest("DuckDB does not support limited width VARCHARs")
         generator = "generic.text.quote"
         table = "signature_model"
         column = "name"
@@ -794,6 +790,10 @@ class GeneratorTests(GeneratesDBTestCase):
 
 class GeneratorTestsDuckDb(DuckDbMixin, GeneratorTests):
     """As ``GeneratorTests`` but with DuckDB."""
+
+    @mark.skip
+    def test_varchar_ns_are_truncated(self) -> None:
+        super().test_varchar_ns_are_truncated()
 
 
 class GeneratorTestsMsSql(MsSqlMixin, GeneratorTests):
