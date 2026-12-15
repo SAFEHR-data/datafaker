@@ -88,6 +88,11 @@ SNOWFLAKE_TEST_DSN="snowflake://NAME%40DOMAIN@ACCOUNT/DB?warehouse=WAREHOUSE&rol
 
 For some values of `NAME`, `DOMAIN`, `ACCOUNT`, `WAREHOUSE` and `ROLE`.
 
+Some tests are so slow that they cannot pass (perhaps only on small warehouses).
+Exclude these tests with `-m "not slow"`.
+
+Note that the `-m` option can take boolean expressions, such as `-m not mssql and not snowflake`.
+
 ## Building documentation locally
 
 ```bash

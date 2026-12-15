@@ -94,4 +94,5 @@ pythonCommand = ["poetry", "run", "python"]
 markers = [
     "mssql: Tests that use a MsSQL server (such as the local docker-compose.yaml)",
     "snowflake: Tests that use a remote Snowflake instance",
+    "slow: Very slow tests.",
 ]

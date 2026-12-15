@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pytest import mark
 from sqlalchemy import func, select
 
 from datafaker.dialects import SecondsDifference, StdDev
@@ -210,6 +211,10 @@ class ConfigureGeneratorsWithInstrumentsSnowflakeTests(
     ConfigureGeneratorsWithInstrumentsTests,
 ):
     """Test `configure-generators` with `instrument.sql` with Snowflake."""
+
+    @mark.slow
+    def test_cross_table_interval_end_to_end(self) -> None:
+        super().test_cross_table_interval_end_to_end()
 
 
 class ConfigureGeneratorsWithDateTests(GeneratesDBTestCase):

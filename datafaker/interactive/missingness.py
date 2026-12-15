@@ -102,7 +102,7 @@ data from the database. Use 'quit' to exit this tool."""
         return None
 
     def make_table_entry(
-        self, table_name: str, table_config: Mapping
+        self, table: Table, table_config: Mapping
     ) -> MissingnessCmdTableEntry | None:
         """
         Make a table entry for a particular table.
@@ -119,7 +119,7 @@ data from the database. Use 'quit' to exit this tool."""
             return None
         mgs = table_config.get("missingness_generators", [])
         old = None
-        nullable_columns = self.get_nullable_columns(table_name)
+        nullable_columns = self.get_nullable_columns(table)
         if not nullable_columns:
             return None
         if not mgs:
@@ -130,7 +130,6 @@ data from the database. Use 'quit' to exit this tool."""
                 columns=[],
             )
         elif len(mgs) == 1:
-            table = self.metadata.tables[table_name]
             mg = mgs[0]
             mg_name = mg.get("name", None)
             if isinstance(mg_name, str):
@@ -149,7 +148,7 @@ data from the database. Use 'quit' to exit this tool."""
         if old is None:
             return None
         return MissingnessCmdTableEntry(
-            name=table_name,
+            table=table,
             old_type=old,
             new_type=old,
         )
@@ -186,9 +185,9 @@ data from the database. Use 'quit' to exit this tool."""
             entry: MissingnessCmdTableEntry = self.table_entries[self.table_index]
             nt = entry.new_type
             if nt is None:
-                self.prompt = f"(missingness for {entry.name}) "
+                self.prompt = f"(missingness for {entry.table.name}) "
             else:
-                self.prompt = f"(missingness for {entry.name}: {nt.name}) "
+                self.prompt = f"(missingness for {entry.table.name}: {nt.name}) "
         else:
             self.prompt = "(missingness) "
 
@@ -202,11 +201,11 @@ data from the database. Use 'quit' to exit this tool."""
         """Set the new missingness into the configuration."""
         src_stats = self._remove_prefix_src_stats("missing_auto__")
         for entry in self.table_entries:
-            table = self.get_table_config(entry.name)
+            table = self.get_table_config(entry.table.name)
             if entry.new_type is None or entry.new_type.name == "none":
                 table.pop("missingness_generators", None)
             else:
-                src_stat_key = f"missing_auto__{entry.name}__0"
+                src_stat_key = f"missing_auto__{entry.table.name}__0"
                 table["missingness_generators"] = [
                     {
                         "name": entry.new_type.name,
@@ -223,7 +222,7 @@ data from the database. Use 'quit' to exit this tool."""
                         "comments": entry.new_type.comments,
                     }
                 )
-            self.set_table_config(entry.name, table)
+            self.set_table_config(entry.table.name, table)
 
     def do_quit(self, _arg: str) -> bool:
         """Check the updates, save them if desired and quit the configurer."""
@@ -234,19 +233,19 @@ data from the database. Use 'quit' to exit this tool."""
                 if entry.old_type is None:
                     self.print(
                         "Putting generator {0} on table {1}",
-                        entry.name,
+                        entry.table.name,
                         entry.new_type.name,
                     )
                 elif entry.new_type is None:
                     self.print(
                         "Deleting generator {1} from table {0}",
-                        entry.name,
+                        entry.table.name,
                         entry.old_type.name,
                     )
                 else:
                     self.print(
                         "Changing {0} from {1} to {2}",
-                        entry.name,
+                        entry.table.name,
                         entry.old_type.name,
                         entry.new_type.name,
                     )
@@ -266,7 +265,7 @@ data from the database. Use 'quit' to exit this tool."""
             old = "-" if entry.old_type is None else entry.old_type.name
             new = "-" if entry.new_type is None else entry.new_type.name
             desc = new if old == new else f"{old}->{new}"
-            self.print("{0} {1}", entry.name, desc)
+            self.print("{0} {1}", entry.table.name, desc)
 
     def do_next(self, arg: str) -> None:
         """
@@ -277,7 +276,11 @@ data from the database. Use 'quit' to exit this tool."""
         if arg:
             # Find the index of the table called _arg, if any
             index = next(
-                (i for i, entry in enumerate(self.table_entries) if entry.name == arg),
+                (
+                    i
+                    for i, entry in enumerate(self.table_entries)
+                    if entry.table.name == arg
+                ),
                 None,
             )
             if index is None:
@@ -292,7 +295,9 @@ data from the database. Use 'quit' to exit this tool."""
     ) -> list[str]:
         """Get completions for tables and columns."""
         return [
-            entry.name for entry in self.table_entries if entry.name.startswith(text)
+            table_name
+            for table_name in (entry.table.name for entry in self.table_entries)
+            if table_name.startswith(text)
         ]
 
     def do_previous(self, _arg: str) -> None:
@@ -309,7 +314,7 @@ data from the database. Use 'quit' to exit this tool."""
             name=name,
             query=query,
             comments=comments,
-            columns=self.get_nullable_columns(entry.name),
+            columns=self.get_nullable_columns(entry.table),
         )
 
     def _set_none(self) -> None:
@@ -346,14 +351,14 @@ data from the database. Use 'quit' to exit this tool."""
         self._set_type(
             MissingnessType.SAMPLED,
             MissingnessType.sampled_query(
-                self.metadata.tables[entry.name],
+                entry.table,
                 count,
-                self.get_nullable_columns(entry.name),
+                self.get_nullable_columns(entry.table),
                 dialect=self.sync_engine.dialect,
             ),
             [
                 "The missingness patterns and how often they appear in a"
-                f" sample of {count} from table {entry.name}"
+                f" sample of {count} from table {entry.table.name}"
             ],
         )
         self.print("Table {} set to sampled missingness", self.table_name())

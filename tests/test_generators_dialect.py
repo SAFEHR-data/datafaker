@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 from sqlalchemy import Column, Integer, MetaData, Select, Table, Text, literal_column
 from sqlalchemy.dialects import mssql, postgresql
+from sqlalchemy.engine.interfaces import Dialect
 from sqlalchemy.types import DateTime
 
 from datafaker.dialects import SecondsDifference
@@ -651,8 +652,9 @@ class TestIntervalsDifferenceDialect(DatafakerTestCase):
 class TestAggregateQuerySchemaQualified(DatafakerTestCase):
     """_get_aggregate_query qualifies table names using the engine's schema_translate_map."""
 
-    def _make_engine(self, schema: str | None) -> MagicMock:
+    def _make_engine(self, dialect: type[Dialect], schema: str | None) -> MagicMock:
         engine = MagicMock()
+        engine.dialect = dialect()
         schema_map = {None: schema} if schema else {}
         engine.get_execution_options.return_value = {"schema_translate_map": schema_map}
         return engine
@@ -667,18 +669,20 @@ class TestAggregateQuerySchemaQualified(DatafakerTestCase):
     def test_aggregate_query_includes_schema(self) -> None:
         """get_aggregate_query qualifies the bare table name when engine has a schema map."""
 
-        engine = self._make_engine("myschema")
+        engine = self._make_engine(postgresql.dialect, "myschema")
         gen = self._make_gen()
-        result = get_aggregate_query([gen], "person", engine)
+        person = Table("person", MetaData(), schema="myschema")
+        result = get_aggregate_query([gen], person, engine)
         self.assertIsNotNone(result)
         self.assert_str_in("myschema.person", result)
 
     def test_aggregate_query_no_schema(self) -> None:
         """get_aggregate_query uses the bare name when no schema is set."""
 
-        engine = self._make_engine(None)
+        engine = self._make_engine(postgresql.dialect, None)
         gen = self._make_gen()
-        result = get_aggregate_query([gen], "person", engine)
+        person = Table("person", MetaData())
+        result = get_aggregate_query([gen], person, engine)
         assert result is not None
         self.assert_str_in("person", result)
         # No schema qualifier (schema.table) should appear after FROM

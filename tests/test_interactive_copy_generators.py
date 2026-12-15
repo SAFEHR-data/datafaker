@@ -1,6 +1,7 @@
 """ Tests for the configure-generators command. """
 import re
 from collections.abc import MutableMapping
+from pytest import mark
 from typing import Any, Iterable
 
 from sqlalchemy import select
@@ -97,8 +98,6 @@ class ConfigureCopyGeneratorsWithDateTests(GeneratesDBTestCase):
 
     def test_cross_table_copy_actually_copies(self) -> None:
         """Test that the cross-table copy is copies."""
-        if self.database_type is SnowflakeMixin.database_type:
-            self.skipTest("This test is unusably slow in Snowflake currently.")
         config = {
             "tables": {
                 "person": {
@@ -274,3 +273,7 @@ class ConfigureCopyGeneratorsWithDateSnowflakeTests(
     SnowflakeMixin, ConfigureCopyGeneratorsWithDateTests
 ):
     """Test `configure-generators` with `instrument.sql` with MS SQL."""
+    @mark.slow
+    def test_cross_table_copy_actually_copies(self) -> None:
+        """Test is unusably slow in Snowflake"""
+        super().test_cross_table_copy_actually_copies()

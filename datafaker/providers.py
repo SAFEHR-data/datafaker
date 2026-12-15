@@ -11,7 +11,7 @@ from typing import Any, Callable, Generator, Optional, Union, cast
 import numpy as np
 from mimesis import Datetime, Text
 from mimesis.providers.base import BaseDataProvider, BaseProvider
-from sqlalchemy import Column, Connection, MetaData
+from sqlalchemy import Column, Connection, MetaData, Table
 from sqlalchemy.sql import func, literal_column, select
 
 from datafaker.dialects import Bit, random_sample
@@ -28,7 +28,7 @@ class ColumnValueProvider(BaseProvider):
 
     @staticmethod
     def column_value(
-        db_connection: Connection, orm_class: Any, column_name: str
+        db_connection: Connection, orm_class: Table, column_name: str
     ) -> Any:
         """Return a random value from the column specified."""
         query = random_sample(select(orm_class), 1)

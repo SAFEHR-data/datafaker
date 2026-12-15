@@ -732,6 +732,7 @@ class DatafakerTestCase(TestCase):
             os.chdir(self.start_dir)
             shutil.rmtree(self.working_dir)
         super().tearDown()
+        logger.info("Test '%s' finished.", self.id())
 
     def assertReturnCode(  # pylint: disable=invalid-name
         self, result: Any, expected_code: int

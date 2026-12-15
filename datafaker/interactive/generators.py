@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Callable, Optional, cast
 
-from sqlalchemy import Column, and_, select
+import sqlalchemy
+from sqlalchemy import Column, FromClause, Table, select
 from sqlalchemy.types import Integer
 
 from datafaker.db_utils import MaybeAsyncEngine, primary_private_fks, table_is_private
@@ -36,7 +37,6 @@ from datafaker.utils import (
     get_property,
     get_row_generators,
     logger,
-    schema_qualified_name,
     set_property,
     split_column_full_name,
     text_list,
@@ -65,7 +65,7 @@ class GeneratorCmdTableEntry(TableEntry):
 
 
 def get_aggregate_query(
-    proposers: Sequence[Proposer], table_name: str, engine: MaybeAsyncEngine
+    proposers: Sequence[Proposer], table: Table, engine: MaybeAsyncEngine
 ) -> str | None:
     """
     Get a SQL query from a list of proposers.
@@ -78,15 +78,28 @@ def get_aggregate_query(
       query is required.
     """
     clauses = [
-        f'{q["clause"]} AS {n}'
+        sqlalchemy.text(f'{q["clause"]} AS {n}')
         for proposer in proposers
         for n, q in or_default(proposer.select_aggregate_clauses(), {}).items()
     ]
     if not clauses:
         return None
-    qualified = schema_qualified_name(table_name, engine)
-    alias = f' AS "{table_name}"' if engine.dialect.name == "duckdb" else ""
-    return f'SELECT {", ".join(clauses)} FROM "{qualified}"{alias}'
+    from_clause: FromClause = table
+    if engine.dialect.name == "duckdb":
+        # This looks weird, but DuckDB considers the table name of a
+        # parquet file to be "myparquetfile" but the qualified
+        # name of its columns to be "myparquetfile.parquet.mycolumn",
+        # an oddity that SqlAlchemy seemingly has no way to compile
+        # correctly. We get around this by aliasing the table to its own name.
+        from_clause = table.alias(table.name)
+    return str(
+        select(*clauses)
+        .select_from(from_clause)
+        .compile(
+            dialect=engine.dialect,
+            compile_kwargs={"literal_binds": True},
+        )
+    )
 
 
 class Role(str, Enum):
@@ -226,12 +239,12 @@ information about the columns in the current table. Use 'peek',
     )
 
     def make_table_entry(
-        self, table_name: str, table_config: Mapping
+        self, table: Table, table_config: Mapping
     ) -> GeneratorCmdTableEntry | None:
         """
         Make a table entry.
 
-        :param table_name: The name of the table.
+        :param table: The table.
         :param table: The portion of the ``config.yaml`` file describing this table.
         :return: The newly constructed table entry, or None if this table is to be ignored.
         """
@@ -241,9 +254,7 @@ information about the columns in the current table. Use 'peek',
             return None
         if table_config.get("num_rows_per_pass", 1) == 0:
             return None
-        columns = [
-            str(colname) for colname in self.metadata.tables[table_name].columns.keys()
-        ]
+        columns = [str(colname) for colname in table.columns.keys()]
         column_set = frozenset(columns)
         columns_assigned_so_far: set[str] = set()
 
@@ -253,14 +264,14 @@ information about the columns in the current table. Use 'peek',
             for unknown in colset - column_set:
                 logger.warning(
                     "table '%s' has '%s' assigned to column '%s' which is not in this table",
-                    table_name,
+                    table.name,
                     gen_name,
                     unknown,
                 )
             for mult in columns_assigned_so_far & colset:
                 logger.warning(
                     "table '%s' has column '%s' assigned to multiple times",
-                    table_name,
+                    table.name,
                     mult,
                 )
             actual_collist = [c for c in columns if c in colset]
@@ -268,7 +279,7 @@ information about the columns in the current table. Use 'peek',
                 new_proposer_infos.append(
                     ProposerInfo(
                         columns=actual_collist.copy(),
-                        proposer=PredefinedProposer(table_name, rg, self.config),
+                        proposer=PredefinedProposer(table.name, rg, self.config),
                     )
                 )
                 columns_assigned_so_far |= colset
@@ -288,7 +299,7 @@ information about the columns in the current table. Use 'peek',
             return None
 
         return GeneratorCmdTableEntry(
-            name=table_name,
+            table=table,
             old_proposers=old_proposer_infos,
             new_proposers=new_proposer_infos,
         )
@@ -382,8 +393,8 @@ information about the columns in the current table. Use 'peek',
         if self.table_index < len(self.table_entries):
             entry = self.table_entries[self.table_index]
             if self.proposer_index < len(entry.new_proposers):
-                return (entry.name, entry.new_proposers[self.proposer_index])
-            return (entry.name, None)
+                return (entry.table.name, entry.new_proposers[self.proposer_index])
+            return (entry.table.name, None)
         return (None, None)
 
     def _get_column_names(self) -> list[str]:
@@ -452,11 +463,11 @@ information about the columns in the current table. Use 'peek',
                     if asn:
                         rg["args"] = asn
                     rgs.append(rg)
-            aq = get_aggregate_query(new_gens, entry.name, self.engine)
+            aq = get_aggregate_query(new_gens, entry.table, self.engine)
             if aq:
                 src_stats.append(
                     {
-                        "name": f"auto__{entry.name}",
+                        "name": f"auto__{entry.table.name}",
                         "query": aq,
                         "comments": [
                             q["comment"]
@@ -466,12 +477,12 @@ information about the columns in the current table. Use 'peek',
                         ],
                     }
                 )
-            table_config = self.get_table_config(entry.name)
+            table_config = self.get_table_config(entry.table.name)
             if rgs:
                 table_config["row_generators"] = rgs
             elif "row_generators" in table_config:
                 del table_config["row_generators"]
-            self.set_table_config(entry.name, table_config)
+            self.set_table_config(str(entry.table.name), table_config)
         self.config["src-stats"] = src_stats
 
     def _copy_roles(self) -> None:
@@ -515,7 +526,7 @@ information about the columns in the current table. Use 'peek',
                 if old_gen != new_gen:
                     if not header_shown:
                         header_shown = True
-                        self.print("Table {0}:", entry.name)
+                        self.print("Table {0}:", entry.table.name)
                     count += 1
                     self.print(
                         "...changing {0} from {1} to {2}",
@@ -569,7 +580,7 @@ information about the columns in the current table. Use 'peek',
         for entry in self.table_entries:
             gen_count = len(entry.new_proposers)
             how_many = "one generator" if gen_count == 1 else f"{gen_count} generators"
-            self.print("{0} ({1})", entry.name, how_many)
+            self.print("{0} ({1})", entry.table.name, how_many)
 
     def do_list(self, _arg: str) -> None:
         """List the generators in the current table."""
@@ -750,9 +761,9 @@ information about the columns in the current table. Use 'peek',
             ]
         # first_part is None, last_part might be table or column.
         table_names = [
-            entry.name
-            for entry in self.table_entries
-            if entry.name.startswith(last_part)
+            name
+            for name in (e.table.name for e in self.table_entries)
+            if name.startswith(last_part)
         ]
         if last_part in table_names:
             # we have a complete table name, so allow the completion with a dot to show this
@@ -883,7 +894,7 @@ information about the columns in the current table. Use 'peek',
         }
         props: list[Proposer] = self._get_proposer_proposals()
         theme = get_active_theme()
-        table_name = self.table_name()
+        table = self.table_metadata()
         for argument in args:
             if argument.isdigit():
                 n = int(argument)
@@ -892,14 +903,14 @@ information about the columns in the current table. Use 'peek',
                     comparison[
                         f"{n}. {theme.function}{prop.name()}"
                     ] = prop.generate_data(limit)
-                    self._print_values_queried(table_name, n, prop)
+                    self._print_values_queried(table, n, prop)
         self.print_table_by_columns(comparison)
 
     def do_c(self, arg: str) -> None:
         """Synonym for compare."""
         self.do_compare(arg)
 
-    def _print_values_queried(self, table_name: str, n: int, prop: Proposer) -> None:
+    def _print_values_queried(self, table: Table, n: int, prop: Proposer) -> None:
         """
         Print the values queried from the database for this proposer.
 
@@ -924,7 +935,7 @@ information about the columns in the current table. Use 'peek',
                 theme.function,
                 theme.reset,
             )
-            self._print_select_aggregate_query(table_name, prop)
+            self._print_select_aggregate_query(table, prop)
             self._print_custom_queries(prop)
 
     def _print_custom_queries(self, prop: Proposer) -> None:
@@ -984,7 +995,7 @@ information about the columns in the current table. Use 'peek',
                 if k in actual:
                     self._get_custom_queries_from(out, v, actual[k])
 
-    def _print_select_aggregate_query(self, table_name: str, prop: Proposer) -> None:
+    def _print_select_aggregate_query(self, table: Table, prop: Proposer) -> None:
         """
         Print the select aggregate query and all the values it gets in this case.
 
@@ -1000,7 +1011,7 @@ information about the columns in the current table. Use 'peek',
         vals = []
         src_stat2kwarg = {v: k for k, v in prop.nominal_kwargs().items()}
         for n in sacs.keys():
-            src_stat = f'SRC_STATS["auto__{table_name}"]["results"][0]["{n}"]'
+            src_stat = f'SRC_STATS["auto__{Table.name}"]["results"][0]["{n}"]'
             if src_stat in src_stat2kwarg:
                 ak = src_stat2kwarg[src_stat]
                 if ak in kwa:
@@ -1016,10 +1027,10 @@ information about the columns in the current table. Use 'peek',
                         ' SRC_STATS["auto__%s"]["results"][0]["%s"]'
                     ),
                     prop.name(),
-                    table_name,
+                    table.name,
                     n,
                 )
-        select_q = get_aggregate_query([prop], table_name, self.engine)
+        select_q = get_aggregate_query([prop], table, self.engine)
         theme = get_active_theme()
         self.print(
             "{2}{0}{3}; providing the following values: {4}{1}",
@@ -1038,7 +1049,10 @@ information about the columns in the current table. Use 'peek',
         columns = [table.columns[c] for c in column_names]
         nonnull_clauses = [col.isnot(None) for col in columns]
         stmt = random_sample(
-            select(*columns).select_from(table).where(and_(*nonnull_clauses)), count
+            select(*columns)
+            .select_from(table)
+            .where(sqlalchemy.and_(*nonnull_clauses)),
+            count,
         )
         with self.sync_engine.connect() as connection:
             result = connection.execute(stmt)
@@ -1590,11 +1604,8 @@ information about the columns in the current table. Use 'peek',
             if entry is None:
                 self.print("Error, no tables!")
                 return
-            table = entry.name
-        if table not in self.metadata.tables:
-            self.print("Error: no such table '{0}'", table)
-            return
-        tm = self.metadata.tables[table]
+            tm = entry.table
+            table = tm.name
         if col not in tm.columns:
             self.print("Error: no such column '{0}' in table '{1}'", col, table)
             return

@@ -61,7 +61,7 @@ TYPE_PROMPT = {
 class TableEntry:
     """Base class for table entries for interactive commands."""
 
-    name: str  # name of the table
+    table: Table
 
 
 class AskSaveCmd(cmd.Cmd):
@@ -117,12 +117,12 @@ class DbCmd(ABC, cmd.Cmd):
 
     @abstractmethod
     def make_table_entry(
-        self, table_name: str, table_config: Mapping
+        self, table: Table, table_config: Mapping
     ) -> TableEntry | None:
         """
         Make a table entry suitable for this interactive command.
 
-        :param name: The name of the table to make an entry for.
+        :param table: The table to make an entry for.
         :param table_config: The part of the ``config.yaml`` referring to this table.
         :return: The table entry or None if this table should not be interacted with.
         """
@@ -160,11 +160,11 @@ class DbCmd(ABC, cmd.Cmd):
         tables_config: MutableMapping = self.config.get("tables", {})
         if not isinstance(tables_config, MutableMapping):
             tables_config = {}
-        for name in self.metadata.tables.keys():
+        for name, table in self.metadata.tables.items():
             table_config = tables_config.get(name, {})
             if not isinstance(table_config, MutableMapping):
                 table_config = {}
-            entry = self.make_table_entry(name, table_config)
+            entry = self.make_table_entry(table, table_config)
             if entry is not None:
                 self._table_entries.append(entry)
         self.table_index = 0
@@ -273,11 +273,11 @@ class DbCmd(ABC, cmd.Cmd):
 
     def table_name(self) -> str:
         """Get the name of the current table."""
-        return str(self._table_entries[self.table_index].name)
+        return str(self.table_metadata().name)
 
     def table_metadata(self) -> Table:
-        """Get the metadata of the current table."""
-        return self.metadata.tables[self.table_name()]
+        """Get the current table."""
+        return self._table_entries[self.table_index].table
 
     def _get_column_names(self) -> list[str]:
         """Get the names of the current columns."""
@@ -331,14 +331,15 @@ class DbCmd(ABC, cmd.Cmd):
         return t if isinstance(t, MutableMapping) else {}
 
     def set_table_config(
-        self, table_name: str, config: MutableMapping[str, Any]
+        self, table_name: Any, config: MutableMapping[str, Any]
     ) -> None:
         """Set the configuration of the named table."""
+        name = str(table_name)
         ts = self.config.get("tables", None)
         if not isinstance(ts, MutableMapping):
-            self.config["tables"] = {table_name: config}
+            self.config["tables"] = {name: config}
             return
-        ts[table_name] = config
+        ts[name] = config
 
     def _remove_prefix_src_stats(self, prefix: str) -> list[MutableMapping[str, Any]]:
         """Remove all source stats with the given prefix from the configuration."""
@@ -350,10 +351,9 @@ class DbCmd(ABC, cmd.Cmd):
         self.config["src-stats"] = new_src_stats
         return new_src_stats
 
-    def get_nullable_columns(self, table_name: str) -> list[sqlalchemy.Column]:
-        """Get the names of the nullable columns in the named table."""
-        metadata_table = self.metadata.tables[table_name]
-        return [column for column in metadata_table.columns.values() if column.nullable]
+    def get_nullable_columns(self, table: Table) -> list[sqlalchemy.Column]:
+        """Get the names of the nullable columns in the passed table."""
+        return [column for column in table.columns.values() if column.nullable]
 
     def find_entry_index_by_table_name(self, table_name: str) -> int | None:
         """Get the index of the table entry of the named table."""
@@ -361,7 +361,7 @@ class DbCmd(ABC, cmd.Cmd):
             (
                 i
                 for i, entry in enumerate(self._table_entries)
-                if entry.name == table_name
+                if entry.table.name == table_name
             ),
             None,
         )
@@ -369,7 +369,7 @@ class DbCmd(ABC, cmd.Cmd):
     def _find_entry_by_table_name(self, table_name: str) -> TableEntry | None:
         """Get the table entry of the named table."""
         for e in self._table_entries:
-            if e.name == table_name:
+            if e.table.name == table_name:
                 return e
         return None
 
@@ -377,8 +377,8 @@ class DbCmd(ABC, cmd.Cmd):
         """Report the column names with the counts of nulls in them."""
         if len(self._table_entries) <= self.table_index:
             return
-        table_name = self.table_name()
-        nullable_columns = self.get_nullable_columns(table_name)
+        table = self.table_metadata()
+        nullable_columns = self.get_nullable_columns(table)
         tbl = self.table_metadata()
         count_exprs = [func.count().label("row_count")] + [  # pylint: disable=E1102
             func.count(tbl.c[col.name]).label(col.name)  # pylint: disable=E1102
@@ -388,7 +388,7 @@ class DbCmd(ABC, cmd.Cmd):
         with self.sync_engine.connect() as connection:
             result = connection.execute(stmt).mappings().first()
             if result is None:
-                self.print("Could not count rows in table {0}", table_name)
+                self.print("Could not count rows in table {0}", table.name)
                 return
             row_count = result.get("row_count", 0)
             self.print(self.ROW_COUNT_MSG, row_count)
@@ -494,13 +494,15 @@ class DbCmd(ABC, cmd.Cmd):
     def get_table_completions(self, text: str) -> list[str]:
         """Get table name completions."""
         return [
-            entry.name for entry in self._table_entries if entry.name.startswith(text)
+            table_name
+            for table_name in (e.table.name for e in self._table_entries)
+            if table_name.startswith(text)
         ]
 
     def get_table_index(self, table_name: str) -> int | None:
         """Get the index of the named table in the table entries list."""
         for n, entry in enumerate(self._table_entries):
-            if entry.name == table_name:
+            if entry.table.name == table_name:
                 return n
         return None
 
@@ -523,7 +525,7 @@ class DbCmd(ABC, cmd.Cmd):
             table_entry = self._table_entries[table_index]
             return [
                 f"{first_part}.{column}"
-                for column in self.metadata.tables[table_entry.name].columns.keys()
+                for column in table_entry.table.columns.keys()
                 if column.startswith(last_part)
             ]
         # first_part is None, last_part might be table or column.
@@ -532,10 +534,10 @@ class DbCmd(ABC, cmd.Cmd):
             # we have a complete table name, so allow the completion with a dot to show this
             table_names.append(f"{last_part}.")
         if self.table_index < len(self._table_entries):
-            current_table = self._table_entries[self.table_index]
+            current_entry = self._table_entries[self.table_index]
             column_names = [
                 column
-                for column in self.metadata.tables[current_table.name].columns.keys()
+                for column in current_entry.table.columns.keys()
                 if column.startswith(last_part)
             ]
         else:

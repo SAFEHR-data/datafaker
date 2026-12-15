@@ -5,6 +5,7 @@ from collections.abc import MutableMapping
 from typing import Any, Iterable
 from unittest import SkipTest
 
+from pytest import mark
 from sqlalchemy import select
 
 from datafaker.interactive.base import DbCmd
@@ -18,6 +19,11 @@ from tests.utils import (
     SnowflakeMixin,
     TestDbCmdMixin,
 )
+
+
+def squash_spaces(s: str) -> str:
+    """Replace each string of whitespace with a single space."""
+    return " ".join(s.split())
 
 
 class MockGeneratorCmd(GeneratorCmd, TestDbCmdMixin):
@@ -176,10 +182,10 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             )
             self.assertEqual(gc.config["src-stats"][0]["name"], f"auto__{table}")
             self.assertEqual(
-                gc.config["src-stats"][0]["query"],
+                squash_spaces(gc.config["src-stats"][0]["query"]),
                 (
                     f"SELECT avg({table}.{column}) AS mean__{column}, STDDEV({table}.{column})"
-                    f' AS stddev__{column} FROM "{table}"'
+                    f" AS stddev__{column} FROM {table}"
                 ),
             )
 
@@ -200,10 +206,10 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             )
             self.assertEqual(gc.config["src-stats"][0]["name"], f"auto__{table}")
             self.assertEqual(
-                gc.config["src-stats"][0]["query"],
+                squash_spaces(gc.config["src-stats"][0]["query"]),
                 (
                     f"SELECT avg({table}.{column}) AS mean__{column}, STDDEV({table}.{column})"
-                    f' AS stddev__{column} FROM "{table}"'
+                    f" AS stddev__{column} FROM {table}"
                 ),
             )
 
@@ -414,10 +420,10 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             )
             self.assertEqual(gc.config["src-stats"][0]["name"], "auto__string")
             self.assertEqual(
-                gc.config["src-stats"][0]["query"],
+                squash_spaces(gc.config["src-stats"][0]["query"]),
                 (
                     "SELECT AVG(frequency) AS mean__frequency,"
-                    ' STDDEV(frequency) AS stddev__frequency FROM "string"'
+                    " STDDEV(frequency) AS stddev__frequency FROM string"
                 ),
             )
 
@@ -487,14 +493,13 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             )
             self.assertEqual(len(gc.config["src-stats"]), 1)
             self.assertEqual(gc.config["src-stats"][0]["name"], "auto__string")
-            select_match = re.match(
-                r'SELECT (.*) FROM "string"', gc.config["src-stats"][0]["query"]
-            )
+            query = " ".join(gc.config["src-stats"][0]["query"].split())
+            select_match = re.match(r'SELECT\b(.*)\bFROM\s+"?string"?', query)
             assert (
                 select_match is not None
             ), "src_stats[0].query is not an aggregate select"
             self.assertSetEqual(
-                set(select_match.group(1).split(", ")),
+                set(g.strip() for g in select_match.group(1).split(",")),
                 {
                     "AVG(frequency) AS mean__frequency",
                     "STDDEV(frequency) AS stddev__frequency",
@@ -797,3 +802,11 @@ class GeneratorTestsMsSql(MsSqlMixin, GeneratorTests):
 
 class GeneratorTestsSnowflake(SnowflakeMixin, GeneratorTests):
     """As ``GeneratorTests`` but with Snowflake."""
+
+    @mark.slow
+    def test_set_null(self) -> None:
+        super().test_set_null()
+
+    @mark.slow
+    def test_varchar_ns_are_truncated(self) -> None:
+        super().test_varchar_ns_are_truncated()

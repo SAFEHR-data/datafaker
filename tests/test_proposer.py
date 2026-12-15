@@ -104,12 +104,12 @@ class DuckDbProposerQueriesUnitTests(DatafakerTestCase):
             [col_real, col_time, col_name],
         ]
         for columns in columnss:
-            self.try_queries_from_columns(columns, filename, factory, engine)
+            self.try_queries_from_columns(columns, tab, factory, engine)
 
     def try_queries_from_columns(
         self,
         columns: list[Column],
-        table_name: str,
+        table: Table,
         factory: ProposerFactory,
         engine: Engine,
     ) -> None:
@@ -119,7 +119,7 @@ class DuckDbProposerQueriesUnitTests(DatafakerTestCase):
         Throw an exception if any of them fails.
         """
         proposers = factory.get_proposers(columns, engine)
-        agg_sql = get_aggregate_query(proposers, table_name, engine)
+        agg_sql = get_aggregate_query(proposers, table, engine)
         if agg_sql is not None:
             # Test that the aggregate query SQL succeeds
             with engine.connect() as conn:

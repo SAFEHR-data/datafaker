@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 from unittest import TestCase
 
+from pytest import mark
 from sqlalchemy import Connection, MetaData, insert, select
 
 from datafaker.interactive.base import DbCmd
@@ -554,3 +555,19 @@ class NullPartitionedMsSqlTests(MsSqlMixin, NullPartitionedTests):
 
 class NullPartitionedSnowflakeTests(SnowflakeMixin, NullPartitionedTests):
     """NullPartitionedTests but for Snowflake."""
+
+    @mark.slow
+    def test_create_with_null_partitioned_grouped_multivariate(self) -> None:
+        super().test_create_with_null_partitioned_grouped_multivariate()
+
+    @mark.slow
+    def test_create_with_null_partitioned_grouped_sampled_and_suppressed(self) -> None:
+        super().test_create_with_null_partitioned_grouped_sampled_and_suppressed()
+
+    @mark.slow
+    def test_create_with_null_partitioned_grouped_sampled_only(self) -> None:
+        super().test_create_with_null_partitioned_grouped_sampled_only()
+
+    @mark.slow
+    def test_create_with_null_partitioned_grouped_sampled_tiny(self) -> None:
+        super().test_create_with_null_partitioned_grouped_sampled_tiny()
