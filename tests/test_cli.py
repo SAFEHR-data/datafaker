@@ -29,7 +29,7 @@ class TestCLI(DatafakerTestCase):
     @patch("datafaker.cli.create.create_db_tables")
     @patch("datafaker.cli.create.read_config_file")
     @patch("datafaker.cli.create.load_metadata_config")
-    @patch("datafaker.main.dict_to_metadata")
+    @patch("datafaker.cli.create.dict_to_metadata")
     def test_create_tables(
         self,
         mock_dict_to_meta: MagicMock,
