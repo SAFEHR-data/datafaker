@@ -1,4 +1,5 @@
 """Unit tests for the UUID proposer."""
+
 import sys
 import uuid as uuid_lib
 from importlib import resources

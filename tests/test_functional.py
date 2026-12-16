@@ -1,4 +1,5 @@
 """Tests for the CLI."""
+
 import logging
 import os
 import shutil

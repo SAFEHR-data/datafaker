@@ -1,4 +1,5 @@
 """Utilities for testing."""  # pylint: disable=too-many-lines
+
 import asyncio
 import os
 import random
@@ -663,7 +664,7 @@ class SnowflakeTestDb(TestDatabaseBase):
                 commands.append(line)
             elif self._INSERT_INTO.search(line):
                 try:
-                    (table_name, values) = _insert_into.parse(line)
+                    table_name, values = _insert_into.parse(line)
                     if column_list := table_column_list.get(table_name):
                         value_map = {
                             col_name: values[i]

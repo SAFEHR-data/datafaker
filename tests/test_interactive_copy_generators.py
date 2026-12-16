@@ -2,9 +2,9 @@
 
 import re
 from collections.abc import MutableMapping
-from pytest import mark
 from typing import Any, Iterable
 
+from pytest import mark
 from sqlalchemy import select
 from sqlalchemy.orm import aliased
 
@@ -274,6 +274,7 @@ class ConfigureCopyGeneratorsWithDateSnowflakeTests(
     SnowflakeMixin, ConfigureCopyGeneratorsWithDateTests
 ):
     """Test `configure-generators` with `instrument.sql` with MS SQL."""
+
     @mark.slow
     def test_cross_table_copy_actually_copies(self) -> None:
         """Test is unusably slow in Snowflake"""
