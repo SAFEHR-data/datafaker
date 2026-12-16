@@ -112,25 +112,12 @@ tables:
           - b
           - c
 
-  table_to_be_ignored:
-    ignore: true
-
-  # This one can't be ignored at ORM creation time, because the below table fk
-  # refs it. We thus ignore it at the later stages when loading the ORM.
-  unignorable_table:
-    vocabulary_table: true
-
-  ref_to_unignorable_table:
-    vocabulary_table: true
-
   concept:
     vocabulary_table: true
     ignore: true
   concept_type:
     vocabulary_table: true
   mitigation_type:
-    vocabulary_table: true
-  empty_vocabulary:
     vocabulary_table: true
 
 story_generators_module: story_generators

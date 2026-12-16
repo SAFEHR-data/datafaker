@@ -106,7 +106,7 @@ class ConfigureGeneratorsWithSrc2MsSqlTests(
 class ConfigureGeneratorsWithSrc2SnowflakeTests(
     SnowflakeMixin, ConfigureGeneratorsWithSrc2Tests
 ):
-    """Test `configure-generators` with `src2.dump` with MS SQL."""
+    """Test `configure-generators` with `src2.dump` with Snowflake."""
 
 
 class ConfigureGeneratorsWithInstrumentsTests(GeneratesDBTestCase):

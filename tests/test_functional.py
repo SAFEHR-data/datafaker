@@ -371,9 +371,6 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         self.assertSetEqual(
             {
                 "Downloading vocabulary table concept_type",
-                "Downloading vocabulary table unignorable_table",
-                "Downloading vocabulary table ref_to_unignorable_table",
-                "Downloading vocabulary table empty_vocabulary",
                 "Downloading vocabulary table mitigation_type",
             },
             self.get_output(completed_process),
@@ -390,10 +387,8 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         table_creation_messages = {"Creating tables.", "Tables created."}
         if self.dsn.startswith("snowflake:"):
             table_creation_messages |= {
-                "Restoring foreign key constraint test_entity_vocabulary_entry_id_fkey",
-                "Restoring foreign key constraint hospital_visit_person_id_fkey",
                 "Restoring foreign key constraint concept_type_mitigation_type_id_fkey",
-                "Restoring foreign key constraint ref_to_unignorable_table_ref_fkey",
+                "Restoring foreign key constraint hospital_visit_person_id_fkey",
             }
         self.assertSetEqual(
             table_creation_messages,
@@ -413,24 +408,16 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
             constraint_messages = set()
         else:
             constraint_messages = {
-                (
-                    "Dropping constraint ref_to_unignorable_table_ref_fkey from "
-                    "table ref_to_unignorable_table"
-                ),
                 "Dropping constraint concept_type_mitigation_type_id_fkey from table concept_type",
-                "Restoring foreign key constraint ref_to_unignorable_table_ref_fkey",
                 "Restoring foreign key constraint concept_type_mitigation_type_id_fkey",
             }
         self.assertSetEqual(
             constraint_messages
             | {
                 "Loading vocab.",
-                "Loading vocabulary table empty_vocabulary",
                 "Loading vocabulary table mitigation_type",
-                "Loading vocabulary table ref_to_unignorable_table",
-                "Loading vocabulary table unignorable_table",
                 "Loading vocabulary table concept_type",
-                "5 tables loaded.",
+                "2 tables loaded.",
             },
             self.get_output(completed_process),
         )
@@ -449,20 +436,16 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
                 "Generating data for story 'story_generators.short_story'",
                 "Generating data for story 'story_generators.full_row_story'",
                 "Generating data for table 'data_type_test'",
-                "Generating data for table 'no_pk_test'",
                 "Generating data for table 'person'",
                 "Generating data for table 'unique_constraint_test'",
                 "Generating data for table 'unique_constraint_test2'",
-                "Generating data for table 'test_entity'",
                 "Generating data for table 'hospital_visit'",
                 "Data created in 2 passes.",
                 f"person: {2*(3+1+2)} rows created.",
                 "hospital_visit: 6 rows created.",
                 "data_type_test: 2 rows created.",
-                "no_pk_test: 2 rows created.",
                 "unique_constraint_test: 2 rows created.",
                 "unique_constraint_test2: 2 rows created.",
-                "test_entity: 2 rows created.",
             },
             self.get_output(completed_process),
         )
@@ -479,11 +462,9 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
             {
                 "Truncating non-vocabulary tables.",
                 'Truncating table "hospital_visit".',
-                'Truncating table "test_entity".',
                 'Truncating table "unique_constraint_test2".',
                 'Truncating table "unique_constraint_test".',
                 'Truncating table "person".',
-                'Truncating table "no_pk_test".',
                 'Truncating table "data_type_test".',
                 "Non-vocabulary tables truncated.",
             },
@@ -504,10 +485,7 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
             | {
                 "Truncating vocabulary tables.",
                 'Truncating vocabulary table "concept_type".',
-                'Truncating vocabulary table "ref_to_unignorable_table".',
-                'Truncating vocabulary table "unignorable_table".',
                 'Truncating vocabulary table "mitigation_type".',
-                'Truncating vocabulary table "empty_vocabulary".',
                 "Vocabulary tables truncated.",
             },
             self.get_output(completed_process),

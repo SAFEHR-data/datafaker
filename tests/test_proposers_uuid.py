@@ -218,4 +218,4 @@ class TestUuidWithSrc2MsSqlTests(MsSqlMixin, TestUuidWithSrc2Tests):
 
 
 class TestUuidWithSrc2SnowflakeTests(SnowflakeMixin, TestUuidWithSrc2Tests):
-    """Test `UUIDs` with `src2.dump` with MS SQL."""
+    """Test `UUIDs` with `src2.dump` with Snowflake."""
