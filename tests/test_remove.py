@@ -1,4 +1,5 @@
 """Tests for the remove module."""
+
 from unittest.mock import MagicMock, patch
 
 from sqlalchemy import func, inspect, select

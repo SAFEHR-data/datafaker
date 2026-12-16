@@ -1,4 +1,5 @@
 """Sphinx configuration"""
+
 # Configuration file for the Sphinx documentation builder.
 #
 # For the full list of built-in configuration values, see the documentation:
@@ -33,8 +34,6 @@ extensions: list[str] = [
     "sphinx.ext.napoleon",
     "sphinxcontrib.mermaid",
 ]
-
-autodoc_mock_imports: list[str] = ["typer", "pydantic", "sqlalchemy"]
 
 templates_path: list[str] = ["_templates"]
 exclude_patterns: list[str] = []

@@ -1,4 +1,4 @@
-""" Tests for the configure-generators command with the --spec option. """
+"""Tests for the configure-generators command with the --spec option."""
 
 from collections.abc import Mapping, MutableMapping
 from typing import Any

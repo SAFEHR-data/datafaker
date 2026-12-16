@@ -1,4 +1,5 @@
 """Add to ORM structure based on parquet files."""
+
 import glob
 import re
 from abc import ABC

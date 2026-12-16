@@ -1,4 +1,5 @@
-""" Tests for the configure-generators command. """
+"""Tests for the configure-generators command."""
+
 import copy
 import re
 from collections.abc import MutableMapping
@@ -598,17 +599,17 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             gc.do_next("manufacturer")
             gc.reset()
             gc.do_compare("")
-            (text, args, _kwargs) = gc.messages[0]
+            text, args, _kwargs = gc.messages[0]
             self.assertEqual(text, gc.NOT_PRIVATE_TEXT)
             gc.do_next("model")
             gc.reset()
             gc.do_compare("")
-            (text, args, _kwargs) = gc.messages[0]
+            text, args, _kwargs = gc.messages[0]
             self.assertEqual(text, gc.PRIMARY_PRIVATE_TEXT)
             gc.do_next("string")
             gc.reset()
             gc.do_compare("")
-            (text, args, _kwargs) = gc.messages[0]
+            text, args, _kwargs = gc.messages[0]
             self.assertEqual(text, gc.SECONDARY_PRIVATE_TEXT)
             self.assertSequenceEqual(args, [["model"]])
 

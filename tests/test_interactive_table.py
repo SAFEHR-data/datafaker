@@ -1,4 +1,5 @@
-""" Tests for the configure-tables command. """
+"""Tests for the configure-tables command."""
+
 import re
 from collections.abc import MutableMapping, Sized
 from typing import Any

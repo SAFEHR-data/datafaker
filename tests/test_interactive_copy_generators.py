@@ -1,4 +1,5 @@
-""" Tests for the configure-generators command. """
+"""Tests for the configure-generators command."""
+
 import re
 from collections.abc import MutableMapping
 from pytest import mark

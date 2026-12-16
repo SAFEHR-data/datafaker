@@ -1,4 +1,5 @@
 """Tests for the providers module."""
+
 import datetime as dt
 from collections import Counter
 from typing import Any

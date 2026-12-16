@@ -214,7 +214,7 @@ def _get_default_generator(column: Column) -> RowGeneratorInfo | None:
                 "Can't handle multiple foreign keys for one column."
             )
         fkey = next(iter(column.foreign_keys))
-        (target_table_name, target_column_name) = split_column_full_name(
+        target_table_name, target_column_name = split_column_full_name(
             fkey.target_fullname
         )
 
@@ -453,7 +453,7 @@ def _get_generator_and_arguments(column: Column) -> tuple[str | None, dict[str, 
         # These assertions persuade ty that the call is OK
         assert generator_function is not None
         assert not isinstance(generator_function, str)
-        (generator_function, generator_arguments) = generator_function(column)
+        generator_function, generator_arguments = generator_function(column)
     return generator_function, generator_arguments
 
 

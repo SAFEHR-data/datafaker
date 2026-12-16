@@ -1,4 +1,5 @@
-""" Tests for the configure-missingness command. """
+"""Tests for the configure-missingness command."""
+
 import random
 from collections.abc import MutableMapping
 from pathlib import Path

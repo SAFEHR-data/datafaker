@@ -1,4 +1,5 @@
 """Tests for date component extraction proposers."""
+
 from collections.abc import MutableMapping
 from typing import Any
 
