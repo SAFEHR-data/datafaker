@@ -2,6 +2,7 @@
 
 import re
 import secrets
+from collections.abc import Sequence
 
 from sqlalchemy import (
     Column,
@@ -41,7 +42,7 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
         self.metadata.create_all(self.engine)
         return table
 
-    def _insert(self, table: Table, column: Column, values: list[str | None]) -> None:
+    def _insert(self, table: Table, column: Column, values: Sequence[object]) -> None:
         with self.engine.begin() as connection:
             connection.execute(
                 table.insert(), [{column.name: value} for value in values]
@@ -173,7 +174,7 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
     def test_non_string_column_is_not_proposed(self) -> None:
         """Only text columns are considered."""
         table = self._make_real_table(Column("h", Integer, unique=True))
-        self._insert(table, table.c.h, list(range(20)))  # type: ignore[arg-type]
+        self._insert(table, table.c.h, list(range(20)))
         self._assert_not_proposed(table.c.h)
 
     def test_multi_column_is_not_proposed(self) -> None:

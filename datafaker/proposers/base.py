@@ -9,7 +9,6 @@ from typing import Any
 import mimesis
 import mimesis.locales
 from sqlalchemy import Column, Engine, Join, Table, UniqueConstraint, func, select
-from sqlalchemy.exc import DatabaseError
 from sqlalchemy.orm import aliased
 from sqlalchemy.types import Integer, Numeric, String, TypeEngine
 from typing_extensions import Self
