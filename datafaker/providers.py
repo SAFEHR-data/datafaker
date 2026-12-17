@@ -11,10 +11,10 @@ from typing import Any, Callable, Generator, Optional, Union, cast
 import numpy as np
 from mimesis import Datetime, Text
 from mimesis.providers.base import BaseDataProvider, BaseProvider
-from sqlalchemy import Column, Connection, MetaData
-from sqlalchemy.sql import func, select
+from sqlalchemy import Column, Connection, MetaData, Table
+from sqlalchemy.sql import func, literal_column, select
 
-from datafaker.dialects import random_sample
+from datafaker.dialects import Bit, random_sample
 from datafaker.utils import T, logger
 
 
@@ -28,7 +28,7 @@ class ColumnValueProvider(BaseProvider):
 
     @staticmethod
     def column_value(
-        db_connection: Connection, orm_class: Any, column_name: str
+        db_connection: Connection, orm_class: Table, column_name: str
     ) -> Any:
         """Return a random value from the column specified."""
         query = random_sample(select(orm_class), 1)
@@ -66,6 +66,21 @@ class BytesProvider(BaseDataProvider):
     def bytes(self) -> bytes:
         """Return a UTF-8 encoded sentence."""
         return Text(self.locale).sentence().encode("utf-8")
+
+
+class BitProvider(BaseDataProvider):
+    """A Mimesis provider of bits."""
+
+    class Meta:
+        """Meta-class for BitProvider settings."""
+
+        name = "bit_provider"
+
+    def bits(self, bitlength: int) -> Bit:
+        """Return a value that can be assigned to BIT."""
+        top = 1 << bitlength
+        value = random.randint(0, top - 1)
+        return Bit(bitlength=bitlength, expr=literal_column(str(value)))
 
 
 class TimedeltaProvider(BaseProvider):
@@ -529,7 +544,6 @@ class DistributionProvider(BaseProvider):
     def grouped_multivariate_normal(self, covs: list[dict[str, Any]]) -> list[Any]:
         """Produce a list of values pulled from a set of multivariate distributions."""
         cov = self._select_group(covs)
-        logger.debug("Multivariate normal group selected: %s", cov)
         constants = self._find_constants(cov)
         nums = self.multivariate_normal(cov)
         return list(merge_with_constants(nums, constants))
@@ -537,7 +551,6 @@ class DistributionProvider(BaseProvider):
     def grouped_multivariate_lognormal(self, covs: list[dict[str, Any]]) -> list[Any]:
         """Produce a list of values pulled from a set of multivariate distributions."""
         cov = self._select_group(covs)
-        logger.debug("Multivariate lognormal group selected: %s", cov)
         constants = self._find_constants(cov)
         nums = np.exp(self.multivariate_normal_np(cov)).tolist()
         return list(merge_with_constants(nums, constants))
@@ -603,7 +616,6 @@ class DistributionProvider(BaseProvider):
                 self.PERMITTED_SUBGENS,
             )
         subout = getattr(self, subgen)(**params)
-        logger.debug("Merging constants %s", constants_at)
         return list(merge_with_constants(subout, constants_at))
 
     def truncated_string(

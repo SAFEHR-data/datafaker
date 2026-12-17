@@ -4,16 +4,17 @@ import re
 from collections.abc import MutableMapping
 from typing import Any, Iterable
 
+from pytest import mark
 from sqlalchemy import select
 from sqlalchemy.orm import aliased
 
 from datafaker.interactive.base import DbCmd
 from tests.test_interactive_generators import MockGeneratorCmd
-from tests.utils import GeneratesDBTestCase, MsSqlTestDb
+from tests.utils import GeneratesDBTestCase, MsSqlMixin, SnowflakeMixin
 
 
 class ConfigureCopyGeneratorsWithDateTests(GeneratesDBTestCase):
-    """Test `configure-generators` with the `instrument.sql` database."""
+    """Test `configure-generators` with the `date.sql` database."""
 
     dump_file_path = "date.sql"
     database_name = "date_tables"
@@ -23,7 +24,7 @@ class ConfigureCopyGeneratorsWithDateTests(GeneratesDBTestCase):
     def _get_cmd(self, config: MutableMapping[str, Any]) -> MockGeneratorCmd:
         """Get the command we are using for this test case."""
         return MockGeneratorCmd(
-            DbCmd.Settings(self.dsn, self.schema_name, config, self.metadata, None)
+            DbCmd.Settings(self.dsn, self.schema, config, self.metadata, None)
         )
 
     def test_same_table_copy(self) -> None:
@@ -263,8 +264,18 @@ class ConfigureCopyGeneratorsWithDateTests(GeneratesDBTestCase):
 
 
 # Note that this test won't work with DuckDB because it needs foreign keys to work
-class ConfigureCopyGeneratorsWithDateMsSqlTests(ConfigureCopyGeneratorsWithDateTests):
+class ConfigureCopyGeneratorsWithDateMsSqlTests(
+    MsSqlMixin, ConfigureCopyGeneratorsWithDateTests
+):
     """Test `configure-generators` with `instrument.sql` with MS SQL."""
 
-    database_type = MsSqlTestDb
-    schema_name = None
+
+class ConfigureCopyGeneratorsWithDateSnowflakeTests(
+    SnowflakeMixin, ConfigureCopyGeneratorsWithDateTests
+):
+    """Test `configure-generators` with `instrument.sql` with MS SQL."""
+
+    @mark.slow
+    def test_cross_table_copy_actually_copies(self) -> None:
+        """Test is unusably slow in Snowflake"""
+        super().test_cross_table_copy_actually_copies()

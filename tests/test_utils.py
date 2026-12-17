@@ -39,12 +39,11 @@ class MyTable(Base):
 class TestImport(DatafakerTestCase):
     """Tests for the import_file function."""
 
-    test_dir = Path("tests/examples")
     start_dir = os.getcwd()
 
     def setUp(self) -> None:
         """Pre-test setup."""
-        os.chdir(self.test_dir)
+        os.chdir(self.get_abs_example_dir())
 
     def tearDown(self) -> None:
         """Post-test cleanup."""

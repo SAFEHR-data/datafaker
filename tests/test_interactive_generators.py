@@ -5,17 +5,24 @@ import re
 from collections.abc import MutableMapping
 from typing import Any, Iterable
 
+from pytest import mark
 from sqlalchemy import select
 
 from datafaker.interactive.base import DbCmd
 from datafaker.interactive.generators import GeneratorCmd
 from tests.utils import (
-    DuckTestDb,
+    DuckDbMixin,
     GeneratesDBTestCase,
-    MsSqlTestDb,
+    MsSqlMixin,
     RequiresDBTestCase,
+    SnowflakeMixin,
     TestDbCmdMixin,
 )
+
+
+def squash_spaces(s: str) -> str:
+    """Replace each string of whitespace with a single space."""
+    return " ".join(s.split())
 
 
 class MockGeneratorCmd(GeneratorCmd, TestDbCmdMixin):
@@ -53,7 +60,7 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
     def _get_cmd(self, config: MutableMapping[str, Any]) -> MockGeneratorCmd:
         """Get the command we are using for this test case."""
         return MockGeneratorCmd(
-            DbCmd.Settings(self.dsn, self.schema_name, config, self.metadata, None)
+            DbCmd.Settings(self.dsn, self.schema, config, self.metadata, None)
         )
 
     def test_null_configuration(self) -> None:
@@ -174,10 +181,10 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             )
             self.assertEqual(gc.config["src-stats"][0]["name"], f"auto__{table}")
             self.assertEqual(
-                gc.config["src-stats"][0]["query"],
+                squash_spaces(gc.config["src-stats"][0]["query"]),
                 (
                     f"SELECT avg({table}.{column}) AS mean__{column}, STDDEV({table}.{column})"
-                    f' AS stddev__{column} FROM "{table}"'
+                    f" AS stddev__{column} FROM {table}"
                 ),
             )
 
@@ -198,10 +205,10 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             )
             self.assertEqual(gc.config["src-stats"][0]["name"], f"auto__{table}")
             self.assertEqual(
-                gc.config["src-stats"][0]["query"],
+                squash_spaces(gc.config["src-stats"][0]["query"]),
                 (
                     f"SELECT avg({table}.{column}) AS mean__{column}, STDDEV({table}.{column})"
-                    f' AS stddev__{column} FROM "{table}"'
+                    f" AS stddev__{column} FROM {table}"
                 ),
             )
 
@@ -412,10 +419,10 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             )
             self.assertEqual(gc.config["src-stats"][0]["name"], "auto__string")
             self.assertEqual(
-                gc.config["src-stats"][0]["query"],
+                squash_spaces(gc.config["src-stats"][0]["query"]),
                 (
                     "SELECT AVG(frequency) AS mean__frequency,"
-                    ' STDDEV(frequency) AS stddev__frequency FROM "string"'
+                    " STDDEV(frequency) AS stddev__frequency FROM string"
                 ),
             )
 
@@ -485,14 +492,13 @@ class ConfigureGeneratorsTests(RequiresDBTestCase):
             )
             self.assertEqual(len(gc.config["src-stats"]), 1)
             self.assertEqual(gc.config["src-stats"][0]["name"], "auto__string")
-            select_match = re.match(
-                r'SELECT (.*) FROM "string"', gc.config["src-stats"][0]["query"]
-            )
+            query = " ".join(gc.config["src-stats"][0]["query"].split())
+            select_match = re.match(r'SELECT\b(.*)\bFROM\s+"?string"?', query)
             assert (
                 select_match is not None
             ), "src_stats[0].query is not an aggregate select"
             self.assertSetEqual(
-                set(select_match.group(1).split(", ")),
+                set(g.strip() for g in select_match.group(1).split(",")),
                 {
                     "AVG(frequency) AS mean__frequency",
                     "STDDEV(frequency) AS stddev__frequency",
@@ -665,7 +671,7 @@ class GeneratorTests(GeneratesDBTestCase):
     def _get_cmd(self, config: MutableMapping[str, Any]) -> MockGeneratorCmd:
         """We are using configure-generators."""
         return MockGeneratorCmd(
-            DbCmd.Settings(self.dsn, self.schema_name, config, self.metadata, None)
+            DbCmd.Settings(self.dsn, self.schema, config, self.metadata, None)
         )
 
     def test_set_null(self) -> None:
@@ -752,9 +758,6 @@ class GeneratorTests(GeneratesDBTestCase):
 
     def test_varchar_ns_are_truncated(self) -> None:
         """Tests that mimesis generators for VARCHAR(N) truncate to N characters"""
-        if self.database_type is DuckTestDb:
-            # DuckDB does not support limited width VARCHARs
-            return
         generator = "generic.text.quote"
         table = "signature_model"
         column = "name"
@@ -786,14 +789,25 @@ class GeneratorTests(GeneratesDBTestCase):
             self.assert_are_truncated_to(rows, 20)
 
 
-class GeneratorTestsDuckDb(GeneratorTests):
+class GeneratorTestsDuckDb(DuckDbMixin, GeneratorTests):
     """As ``GeneratorTests`` but with DuckDB."""
 
-    database_type = DuckTestDb
+    @mark.skip
+    def test_varchar_ns_are_truncated(self) -> None:
+        super().test_varchar_ns_are_truncated()
 
 
-class GeneratorTestsMsSql(GeneratorTests):
+class GeneratorTestsMsSql(MsSqlMixin, GeneratorTests):
     """As ``GeneratorTests`` but with MSSql."""
 
-    database_type = MsSqlTestDb
-    schema_name = None
+
+class GeneratorTestsSnowflake(SnowflakeMixin, GeneratorTests):
+    """As ``GeneratorTests`` but with Snowflake."""
+
+    @mark.slow
+    def test_set_null(self) -> None:
+        super().test_set_null()
+
+    @mark.slow
+    def test_varchar_ns_are_truncated(self) -> None:
+        super().test_varchar_ns_are_truncated()

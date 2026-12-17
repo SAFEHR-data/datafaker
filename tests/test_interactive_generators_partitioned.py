@@ -4,13 +4,21 @@ from collections.abc import MutableMapping
 from dataclasses import dataclass
 from typing import Any
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
-from sqlalchemy import Connection, MetaData, insert, select
+from pytest import mark
+from sqlalchemy import Column, Connection, MetaData, Table, insert, select
+from sqlalchemy.types import Integer
 
 from datafaker.interactive.base import DbCmd
 from datafaker.proposers import NullPartitionedNormalProposerFactory
 from tests.test_interactive_generators import MockGeneratorCmd
-from tests.utils import GeneratesDBTestCase, MsSqlTestDb
+from tests.utils import (
+    DatafakerTestCase,
+    GeneratesDBTestCase,
+    MsSqlMixin,
+    SnowflakeMixin,
+)
 
 
 @dataclass
@@ -143,7 +151,7 @@ class NullPartitionedTests(GeneratesDBTestCase):
     def _get_cmd(self, config: MutableMapping[str, Any]) -> MockGeneratorCmd:
         """Get the configure-generators object as our command."""
         return MockGeneratorCmd(
-            DbCmd.Settings(self.dsn, self.schema_name, config, self.metadata, None)
+            DbCmd.Settings(self.dsn, self.schema, config, self.metadata, None)
         )
 
     def _propose(self, gc: MockGeneratorCmd) -> dict[str, tuple[int, str, list[str]]]:
@@ -549,8 +557,60 @@ class NullPartitionedTests(GeneratesDBTestCase):
                         self.assertEqual(result["k1_subtype__name"], mt[k1])
 
 
-class NullPartitionedMsSqlTests(NullPartitionedTests):
+class NullPartitionedMsSqlTests(MsSqlMixin, NullPartitionedTests):
     """NullPartitionedTests but for MS SQL."""
 
-    database_type = MsSqlTestDb
-    schema_name = None
+
+class NullPartitionedSnowflakeTests(SnowflakeMixin, NullPartitionedTests):
+    """NullPartitionedTests but for Snowflake."""
+
+    @mark.slow
+    def test_create_with_null_partitioned_grouped_multivariate(self) -> None:
+        super().test_create_with_null_partitioned_grouped_multivariate()
+
+    @mark.slow
+    def test_create_with_null_partitioned_grouped_sampled_and_suppressed(self) -> None:
+        super().test_create_with_null_partitioned_grouped_sampled_and_suppressed()
+
+    @mark.slow
+    def test_create_with_null_partitioned_grouped_sampled_only(self) -> None:
+        super().test_create_with_null_partitioned_grouped_sampled_only()
+
+    @mark.slow
+    def test_create_with_null_partitioned_grouped_sampled_tiny(self) -> None:
+        super().test_create_with_null_partitioned_grouped_sampled_tiny()
+
+
+class NullPartitionedUnitTests(DatafakerTestCase):
+    """Unit tests for NullPartitionedGenerator."""
+
+    @patch("datafaker.proposers.partitioned.logger")
+    def test_warnings(self, mock_logger: MagicMock) -> None:
+        """Test that we get a warning for incorrect configuration."""
+        metadata = MetaData()
+        one = Table("one", metadata)
+        one.append_column(Column("psi", Integer))
+        two = Table("two", metadata)
+        two.append_column(Column("phi", Integer))
+        config = {
+            "tables": {
+                "one": {
+                    "name_column": "psi",
+                },
+                "two": {
+                    "name_column": "rho",
+                },
+                "alpha": {
+                    "name_column": "omega",
+                },
+            }
+        }
+        NullPartitionedNormalProposerFactory(config, metadata)
+        mock_logger.warning.assert_any_call(
+            "name_column %s configured in table %s is not a column in this table.",
+            "rho",
+            "two",
+        )
+        mock_logger.warning.assert_any_call(
+            "Configured table %s not present in database.", "alpha"
+        )

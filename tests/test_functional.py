@@ -1,5 +1,6 @@
 """Tests for the CLI."""
 
+import logging
 import os
 import shutil
 import tempfile
@@ -11,7 +12,7 @@ from sqlalchemy import create_engine, inspect
 from typer.testing import CliRunner, Result
 
 from datafaker.main import app
-from tests.utils import DuckTestDb, MsSqlTestDb, RequiresDBTestCase
+from tests.utils import DuckDbMixin, MsSqlMixin, RequiresDBTestCase, SnowflakeMixin
 
 # pylint: disable=subprocess-run-check
 
@@ -34,10 +35,10 @@ class DBFunctionalTestCaseBase(RequiresDBTestCase):
     def setUp(self) -> None:
         """Pre-test setup."""
         super().setUp()
-        self.make_destination_database("dst")
+        self.make_destination_database()
         self.env = {
             "SRC_DSN": self.dsn,
-            "SRC_SCHEMA": self.schema_name,
+            "SRC_SCHEMA": self.schema,
             "DST_DSN": self.dst_dsn,
             "DST_SCHEMA": self.dst_schema_name,
         }
@@ -316,6 +317,13 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
     schema_name = "public"
     alt_orm_file_path = Path("my_orm.yaml")
 
+    @classmethod
+    def setUpClass(cls):
+        """Remove extra logging that messes up the tests on Snowflake."""
+        # Remove "using environment variable proxy settings" warning
+        logging.getLogger("snowflake.connector._core").setLevel(logging.ERROR)
+        return super().setUpClass()
+
     def test_workflow_maximal_args(self) -> None:
         """Test the CLI workflow runs with optional arguments."""
         completed_process = self.invoke(
@@ -327,9 +335,11 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         self.assertNoException(completed_process)
         self.assertEqual("", completed_process.stderr)
         self.assertSuccess(completed_process)
-        self.assertEqual(
-            f"Creating {self.alt_orm_file_path}.\n{self.alt_orm_file_path} created.\n",
-            completed_process.stdout,
+        self.assert_str_in(
+            f"Creating {self.alt_orm_file_path}.", completed_process.stdout
+        )
+        self.assert_str_in(
+            f"{self.alt_orm_file_path} created.", completed_process.stdout
         )
 
         completed_process = self.invoke(
@@ -342,15 +352,15 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         )
         self.assertEqual("", completed_process.stderr)
         self.assertSuccess(completed_process)
-        self.assertEqual(
-            f"Creating {self.stats_file_path}.\n"
-            "Executing query count_names\n"
-            "Executing query avg_person_id\n"
-            "Executing query count_opt_outs\n"
-            "Executing query auto__hospital_visit__visit_type_concept_id\n"
+        for s in [
+            f"Creating {self.stats_file_path}.\n",
+            "Executing query count_names\n",
+            "Executing query avg_person_id\n",
+            "Executing query count_opt_outs\n",
+            "Executing query auto__hospital_visit__visit_type_concept_id\n",
             f"{self.stats_file_path} created.\n",
-            completed_process.stdout,
-        )
+        ]:
+            self.assert_str_in(s, completed_process.stdout)
 
         completed_process = self.invoke(
             "--verbose",
@@ -362,12 +372,9 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         self.assertSetEqual(
             {
                 "Downloading vocabulary table concept_type",
-                "Downloading vocabulary table unignorable_table",
-                "Downloading vocabulary table ref_to_unignorable_table",
-                "Downloading vocabulary table empty_vocabulary",
                 "Downloading vocabulary table mitigation_type",
             },
-            set(completed_process.stdout.split("\n")) - {""},
+            self.get_output(completed_process),
         )
 
         completed_process = self.invoke(
@@ -378,9 +385,15 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         )
         self.assertEqual("", completed_process.stderr)
         self.assertSuccess(completed_process)
-        self.assertEqual(
-            "Creating tables.\nTables created.\n",
-            completed_process.stdout,
+        table_creation_messages = {"Creating tables.", "Tables created."}
+        if self.dsn.startswith("snowflake:"):
+            table_creation_messages |= {
+                "Restoring foreign key constraint concept_type_mitigation_type_id_fkey",
+                "Restoring foreign key constraint hospital_visit_person_id_fkey",
+            }
+        self.assertSetEqual(
+            table_creation_messages,
+            self.get_output(completed_process),
         )
 
         completed_process = self.invoke(
@@ -392,30 +405,22 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         self.assertEqual("", completed_process.stderr)
         self.assertSuccess(completed_process)
         if self.dsn.startswith("duckdb:"):
-            # DuckDB does not seem to know about constraints
+            # DuckDB does not know about constraints
             constraint_messages = set()
         else:
             constraint_messages = {
-                (
-                    "Dropping constraint ref_to_unignorable_table_ref_fkey from "
-                    "table ref_to_unignorable_table"
-                ),
                 "Dropping constraint concept_type_mitigation_type_id_fkey from table concept_type",
-                "Restoring foreign key constraint ref_to_unignorable_table_ref_fkey",
                 "Restoring foreign key constraint concept_type_mitigation_type_id_fkey",
             }
         self.assertSetEqual(
             constraint_messages
             | {
                 "Loading vocab.",
-                "Loading vocabulary table empty_vocabulary",
                 "Loading vocabulary table mitigation_type",
-                "Loading vocabulary table ref_to_unignorable_table",
-                "Loading vocabulary table unignorable_table",
                 "Loading vocabulary table concept_type",
-                "5 tables loaded.",
+                "2 tables loaded.",
             },
-            set(completed_process.stdout.split("\n")) - {""},
+            self.get_output(completed_process),
         )
 
         completed_process = self.invoke(
@@ -432,23 +437,18 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
                 "Generating data for story 'story_generators.short_story'",
                 "Generating data for story 'story_generators.full_row_story'",
                 "Generating data for table 'data_type_test'",
-                "Generating data for table 'no_pk_test'",
                 "Generating data for table 'person'",
                 "Generating data for table 'unique_constraint_test'",
                 "Generating data for table 'unique_constraint_test2'",
-                "Generating data for table 'test_entity'",
                 "Generating data for table 'hospital_visit'",
                 "Data created in 2 passes.",
                 f"person: {2*(3+1+2)} rows created.",
                 "hospital_visit: 6 rows created.",
                 "data_type_test: 2 rows created.",
-                "no_pk_test: 2 rows created.",
                 "unique_constraint_test: 2 rows created.",
                 "unique_constraint_test2: 2 rows created.",
-                "test_entity: 2 rows created.",
-                "",
             },
-            set(completed_process.stdout.split("\n")),
+            self.get_output(completed_process),
         )
 
         completed_process = self.invoke(
@@ -459,19 +459,17 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
             f"--config-file={self.config_file_path}",
         )
         self.assertEqual("", completed_process.stderr)
-        self.assertEqual(
+        self.assertSetEqual(
             {
                 "Truncating non-vocabulary tables.",
                 'Truncating table "hospital_visit".',
-                'Truncating table "test_entity".',
                 'Truncating table "unique_constraint_test2".',
                 'Truncating table "unique_constraint_test".',
                 'Truncating table "person".',
-                'Truncating table "no_pk_test".',
                 'Truncating table "data_type_test".',
                 "Non-vocabulary tables truncated.",
             },
-            set(completed_process.stdout.split("\n")) - {""},
+            self.get_output(completed_process),
         )
 
         completed_process = self.invoke(
@@ -488,13 +486,10 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
             | {
                 "Truncating vocabulary tables.",
                 'Truncating vocabulary table "concept_type".',
-                'Truncating vocabulary table "ref_to_unignorable_table".',
-                'Truncating vocabulary table "unignorable_table".',
                 'Truncating vocabulary table "mitigation_type".',
-                'Truncating vocabulary table "empty_vocabulary".',
                 "Vocabulary tables truncated.",
             },
-            set(completed_process.stdout.split("\n")) - {""},
+            self.get_output(completed_process),
         )
 
         completed_process = self.invoke(
@@ -506,9 +501,9 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         )
         self.assertEqual("", completed_process.stderr)
         self.assertSuccess(completed_process)
-        self.assertEqual(
-            "Dropping tables.\nTables dropped.\n",
-            completed_process.stdout,
+        self.assertSetEqual(
+            {"Dropping tables.", "Tables dropped."},
+            self.get_output(completed_process),
         )
 
     def test_story_incorrect_name(self) -> None:
@@ -577,14 +572,13 @@ class DBFunctionalTestCase(DBFunctionalTestCaseBase):
         self.assertReturnCode(completed_process, 1)
 
 
-class DuckDbFunctionalTestCase(DBFunctionalTestCase):
+class DuckDbFunctionalTestCase(DuckDbMixin, DBFunctionalTestCase):
     """End-to-end tests for the DuckDB workflow."""
 
-    database_type = DuckTestDb
 
-
-class MsSqlFunctionalTestCase(DBFunctionalTestCase):
+class MsSqlFunctionalTestCase(MsSqlMixin, DBFunctionalTestCase):
     """End-to-end tests for the MsSql workflow."""
 
-    schema_name = None
-    database_type = MsSqlTestDb
+
+class SnowflakeFunctionalTestCase(SnowflakeMixin, DBFunctionalTestCase):
+    """End-to-end tests for Snowflake."""

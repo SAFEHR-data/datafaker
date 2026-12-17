@@ -7,31 +7,13 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pytest import mark
 from sqlalchemy import func, select
 
 from datafaker.dialects import SecondsDifference, StdDev
 from datafaker.interactive.base import DbCmd
-from datafaker.interactive.generators import GeneratorCmd
-from tests.utils import DuckTestDb, GeneratesDBTestCase, MsSqlTestDb, TestDbCmdMixin
-
-
-class MockGeneratorCmd(GeneratorCmd, TestDbCmdMixin):
-    """GeneratorCmd but mocked"""
-
-    def get_proposals(self) -> dict[str, tuple[int, str, list[str]]]:
-        """
-        Returns a dict of generator name to a tuple of (index, '', [list,of,samples]).
-
-        The middle element is unused: it used to carry the old per-proposer
-        fit score, but 'propose' no longer prints that separate (now
-        removed) list, only the ranked table (``RANKED_SAMPLE_TEXT``), which
-        has no equivalent per-candidate fit figure.
-        """
-        return {
-            kw["name"]: (kw["index"], "", kw["sample"].split("; "))
-            for (s, _, kw) in self.messages
-            if s == self.RANKED_SAMPLE_TEXT
-        }
+from tests.test_interactive_generators import MockGeneratorCmd
+from tests.utils import DuckDbMixin, GeneratesDBTestCase, MsSqlMixin, SnowflakeMixin
 
 
 class ConfigureGeneratorsWithSrc2Tests(GeneratesDBTestCase):
@@ -47,7 +29,7 @@ class ConfigureGeneratorsWithSrc2Tests(GeneratesDBTestCase):
     def _get_cmd(self, config: MutableMapping[str, Any]) -> MockGeneratorCmd:
         """Get the command we are using for this test case."""
         return MockGeneratorCmd(
-            DbCmd.Settings(self.dsn, self.schema_name, config, self.metadata, None)
+            DbCmd.Settings(self.dsn, self.schema, config, self.metadata, None)
         )
 
     def _get_config(self) -> dict[Any, Any]:
@@ -109,17 +91,22 @@ class ConfigureGeneratorsWithSrc2Tests(GeneratesDBTestCase):
         self.assertAlmostEqual(src_result.sd, dst_result.sd, delta=src_result.sd * 0.5)
 
 
-class ConfigureGeneratorsWithSrc2DuckDbTests(ConfigureGeneratorsWithSrc2Tests):
+class ConfigureGeneratorsWithSrc2DuckDbTests(
+    DuckDbMixin, ConfigureGeneratorsWithSrc2Tests
+):
     """Test `configure-generators` with `src2.dump` with DuckDB."""
 
-    database_type = DuckTestDb
 
-
-class ConfigureGeneratorsWithSrc2MsSqlTests(ConfigureGeneratorsWithSrc2Tests):
+class ConfigureGeneratorsWithSrc2MsSqlTests(
+    MsSqlMixin, ConfigureGeneratorsWithSrc2Tests
+):
     """Test `configure-generators` with `src2.dump` with MS SQL."""
 
-    database_type = MsSqlTestDb
-    schema_name = None
+
+class ConfigureGeneratorsWithSrc2SnowflakeTests(
+    SnowflakeMixin, ConfigureGeneratorsWithSrc2Tests
+):
+    """Test `configure-generators` with `src2.dump` with Snowflake."""
 
 
 class ConfigureGeneratorsWithInstrumentsTests(GeneratesDBTestCase):
@@ -133,7 +120,7 @@ class ConfigureGeneratorsWithInstrumentsTests(GeneratesDBTestCase):
     def _get_cmd(self, config: MutableMapping[str, Any]) -> MockGeneratorCmd:
         """Get the command we are using for this test case."""
         return MockGeneratorCmd(
-            DbCmd.Settings(self.dsn, self.schema_name, config, self.metadata, None)
+            DbCmd.Settings(self.dsn, self.schema, config, self.metadata, None)
         )
 
     # pylint: disable=too-many-locals
@@ -214,12 +201,21 @@ class ConfigureGeneratorsWithInstrumentsTests(GeneratesDBTestCase):
 
 # Note that this test won't work with DuckDB because it needs foreign keys to work
 class ConfigureGeneratorsWithInstrumentsMsSqlTests(
-    ConfigureGeneratorsWithInstrumentsTests
+    MsSqlMixin,
+    ConfigureGeneratorsWithInstrumentsTests,
 ):
     """Test `configure-generators` with `instrument.sql` with MS SQL."""
 
-    database_type = MsSqlTestDb
-    schema_name = None
+
+class ConfigureGeneratorsWithInstrumentsSnowflakeTests(
+    SnowflakeMixin,
+    ConfigureGeneratorsWithInstrumentsTests,
+):
+    """Test `configure-generators` with `instrument.sql` with Snowflake."""
+
+    @mark.slow
+    def test_cross_table_interval_end_to_end(self) -> None:
+        super().test_cross_table_interval_end_to_end()
 
 
 class ConfigureGeneratorsWithDateTests(GeneratesDBTestCase):
@@ -233,7 +229,7 @@ class ConfigureGeneratorsWithDateTests(GeneratesDBTestCase):
     def _get_cmd(self, config: MutableMapping[str, Any]) -> MockGeneratorCmd:
         """Get the command we are using for this test case."""
         return MockGeneratorCmd(
-            DbCmd.Settings(self.dsn, self.schema_name, config, self.metadata, None)
+            DbCmd.Settings(self.dsn, self.schema, config, self.metadata, None)
         )
 
     # pylint: disable=too-many-locals
@@ -351,8 +347,13 @@ class ConfigureGeneratorsWithDateTests(GeneratesDBTestCase):
 
 
 # Note that this test won't work with DuckDB because it needs foreign keys to work
-class ConfigureGeneratorsWithDateMsSqlTests(ConfigureGeneratorsWithDateTests):
+class ConfigureGeneratorsWithDateMsSqlTests(
+    MsSqlMixin, ConfigureGeneratorsWithDateTests
+):
     """Test `configure-generators` with `date.sql` with MS SQL."""
 
-    database_type = MsSqlTestDb
-    schema_name = None
+
+class ConfigureGeneratorsWithDateSnowflakeTests(
+    SnowflakeMixin, ConfigureGeneratorsWithDateTests
+):
+    """Test `configure-generators` with `date.sql` with Snowflake."""

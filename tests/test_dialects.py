@@ -2,20 +2,21 @@
 
 import unittest
 
+from snowflake.sqlalchemy import TIMESTAMP_LTZ, dialect
 from sqlalchemy import column, literal_column, select, table
 from sqlalchemy.dialects import mssql, postgresql
 from sqlalchemy.engine import Dialect
 
-from datafaker.dialects import random_sample
+from datafaker.dialects import SecondsDifference, random_sample
 
 
 class TestRandomSample(unittest.TestCase):
     """Tests for random_sample."""
 
-    def _sql(self, query, dialect: Dialect) -> str:
+    def _sql(self, query, dialect_: Dialect) -> str:
         """Compile a query to SQL text for the given dialect."""
         return str(
-            query.compile(dialect=dialect, compile_kwargs={"literal_binds": True})
+            query.compile(dialect=dialect_, compile_kwargs={"literal_binds": True})
         )
 
     def _simple(self, n=5):
@@ -52,3 +53,21 @@ class TestRandomSample(unittest.TestCase):
         )
         sql = self._sql(query, postgresql.dialect())
         self.assertIn("LIMIT 1000", sql)
+
+
+class TestSnowflakeDialect(unittest.TestCase):
+    """Test the Snowflake dialect overrides."""
+
+    def test_seconds_difference(self):
+        """Test that SecondsDifference compiles to suitable Snowflake SQL."""
+        sql = str(
+            SecondsDifference(literal_column("one"), literal_column("two")).compile(
+                dialect=dialect(), compile_kwargs={"literal_binds": True}
+            )
+        )
+        self.assertIn("DATEDIFF", sql)
+
+    def test_timestamp(self):
+        """Test that TIMESTAMP_LTZ compiles to suitable Snowflake SQL."""
+        sql = str(TIMESTAMP_LTZ().compile(dialect=dialect()))
+        self.assertIn("TIMESTAMP_LTZ", sql)

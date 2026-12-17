@@ -5,29 +5,13 @@ from collections import Counter
 from typing import Any
 from unittest.mock import MagicMock
 
-from sqlalchemy import Column, Integer, MetaData, Text, insert
+from sqlalchemy import Column, MetaData, Table, insert
 from sqlalchemy.dialects import mssql, postgresql
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.engine import Dialect
+from sqlalchemy.types import VARCHAR
 
 from datafaker import providers
 from tests.utils import DatafakerTestCase, RequiresDBTestCase
-
-# pylint: disable=invalid-name
-Base = declarative_base()
-# pylint: enable=invalid-name
-metadata: MetaData = Base.metadata
-
-
-class Person(Base):
-    """A SQLAlchemy table."""
-
-    __tablename__ = "person"
-    person_id = Column(
-        Integer,
-        primary_key=True,
-    )
-    # We don't actually need a foreign key constraint to test this
-    sex = Column(Text)
 
 
 class BinaryProviderTestCase(DatafakerTestCase):
@@ -42,22 +26,19 @@ class ColumnValueProviderTestCase(RequiresDBTestCase):
     """Tests for the ColumnValueProvider class."""
 
     dump_file_path = "providers.dump"
-
-    def setUp(self) -> None:
-        """Pre-test setup."""
-        super().setUp()
-        metadata.create_all(self.sync_engine)
+    database_name = "providers"
+    schema_name = "public"
 
     def test_column_value_present(self) -> None:
         """Test the key method."""
-        # pylint: disable=invalid-name
 
         with self.sync_engine.connect() as conn:
-            stmt = insert(Person).values(sex="M")
+            patient = self.metadata.tables["patient"]
+            stmt = insert(patient).values(sex="M")
             conn.execute(stmt)
 
             provider = providers.ColumnValueProvider()
-            key = provider.column_value(conn, Person, "sex")
+            key = provider.column_value(conn, patient, "sex")
 
         self.assertEqual("M", key)
 
@@ -65,8 +46,9 @@ class ColumnValueProviderTestCase(RequiresDBTestCase):
         """Test the generator when there are no values in the source table."""
 
         with self.sync_engine.connect() as connection:
+            patient = self.metadata.tables["patient"]
             provider: providers.ColumnValueProvider = providers.ColumnValueProvider()
-            generated_value: Any = provider.column_value(connection, Person, "sex")
+            generated_value: Any = provider.column_value(connection, patient, "sex")
 
         self.assertIsNone(generated_value)
 
@@ -80,25 +62,27 @@ class ColumnValueRandomFunctionTestCase(DatafakerTestCase):
         conn.execute.return_value.first.return_value = None
         return conn
 
-    def _get_order_by_sql(self, dialect_name: str) -> str:
-        conn = self._make_connection(dialect_name)
-        providers.ColumnValueProvider.column_value(conn, Person, "sex")
+    def _get_order_by_sql(self, dialect: Dialect) -> str:
+        conn = self._make_connection(dialect.name)
+        md = MetaData()
+        person = Table("person", md)
+        person.append_column(Column("sex", VARCHAR(1)))
+        providers.ColumnValueProvider.column_value(conn, person, "sex")
         query = conn.execute.call_args[0][0]
 
-        dialect = mssql.dialect() if dialect_name == "mssql" else postgresql.dialect()
         return str(
             query.compile(dialect=dialect, compile_kwargs={"literal_binds": True})
         )
 
     def test_mssql_uses_rand(self) -> None:
         """Test that the column provider uses RAND for the Postgres dialect."""
-        sql = self._get_order_by_sql("mssql")
+        sql = self._get_order_by_sql(mssql.dialect())
         self.assertIn("newid()", sql.lower())
         self.assertNotIn("random()", sql.lower())
 
     def test_postgresql_uses_random(self) -> None:
         """Test that the column provider uses RANDOM for the Postgres dialect."""
-        sql = self._get_order_by_sql("postgresql")
+        sql = self._get_order_by_sql(postgresql.dialect())
         self.assertIn("random()", sql.lower())
         self.assertNotIn("newid()", sql.lower())
         self.assertNotIn("rand()", sql.lower())

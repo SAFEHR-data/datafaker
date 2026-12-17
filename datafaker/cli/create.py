@@ -12,7 +12,7 @@ import typer
 from datafaker.cli._defaults import CONFIG_FILENAME, ORM_FILENAME, STATS_FILENAME
 from datafaker.cli._load_metadata import load_metadata_config, load_metadata_for_output
 from datafaker.create import create_db_data, create_db_tables, create_db_vocab
-from datafaker.db_utils import sorted_non_vocabulary_tables
+from datafaker.db_utils import add_table_constraints, sorted_non_vocabulary_tables
 from datafaker.serialize_metadata import dict_to_metadata
 from datafaker.settings import SettingsError
 from datafaker.utils import generators_require_stats, logger, read_config_file
@@ -40,8 +40,18 @@ def create_tables(
     """
     logger.debug("Creating tables.")
     config = read_config_file(config_file) if config_file is not None else {}
-    orm_metadata = load_metadata_for_output(orm_file, config)
-    create_db_tables(orm_metadata)
+    meta_dict = load_metadata_config(orm_file, config)
+    orm_metadata = dict_to_metadata(meta_dict, config)
+    engine = create_db_tables(orm_metadata)
+    if engine.dialect.name == "snowflake":
+        # For some reason, Snowflake doesn't add constraints with create_all
+        add_table_constraints(
+            orm_metadata,
+            meta_dict,
+            orm_metadata.tables.keys(),
+            engine,
+        )
+    engine.dispose()
     logger.debug("Tables created.")
 
 

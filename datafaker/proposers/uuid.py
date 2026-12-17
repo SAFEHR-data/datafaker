@@ -80,7 +80,7 @@ class UuidProposer(Proposer):
 
     def function_name(self) -> str:
         """Get the name of the generator function to call."""
-        return "generic.cryptographic.uuid"
+        return "generic.cryptographic.uuid_object"
 
     def guarantees_fresh_uniqueness(self) -> bool:
         """Treat version 4 UUIDs as fresh and unique for ranking purposes."""

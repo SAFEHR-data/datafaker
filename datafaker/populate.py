@@ -13,6 +13,7 @@ from datafaker.db_utils import constraint_name
 from datafaker.make import FunctionCall, RowGeneratorInfo, TableGeneratorInfo
 from datafaker.providers import (
     AnchoredProvider,
+    BitProvider,
     BytesProvider,
     ColumnValueProvider,
     DistributionProvider,
@@ -30,6 +31,7 @@ def make_generic(metadata: sqlalchemy.MetaData) -> Generic:
     """Make the generic provider instance."""
     g = Generic(locale=Locale.EN_GB)
     g.add_providers(
+        BitProvider,
         BytesProvider,
         ColumnValueProvider,
         DistributionProvider,

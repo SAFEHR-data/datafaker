@@ -13,9 +13,10 @@ from datafaker.main import app
 from datafaker.settings import Settings, SettingsError
 from tests.utils import (
     DatafakerTestCase,
-    DuckTestDb,
+    DuckDbMixin,
     GeneratesDBTestCase,
-    MsSqlTestDb,
+    MsSqlMixin,
+    SnowflakeMixin,
     get_test_settings,
 )
 
@@ -27,9 +28,14 @@ class TestCLI(DatafakerTestCase):
 
     @patch("datafaker.cli.create.create_db_tables")
     @patch("datafaker.cli.create.read_config_file")
-    @patch("datafaker.cli.create.load_metadata_for_output")
+    @patch("datafaker.cli.create.load_metadata_config")
+    @patch("datafaker.cli.create.dict_to_metadata")
     def test_create_tables(
-        self, mock_load_meta: MagicMock, _mock_config: MagicMock, mock_create: MagicMock
+        self,
+        mock_dict_to_meta: MagicMock,
+        _mock_load_meta_config: MagicMock,
+        _mock_config: MagicMock,
+        mock_create: MagicMock,
     ) -> None:
         """Test the create-tables sub-command."""
 
@@ -41,7 +47,7 @@ class TestCLI(DatafakerTestCase):
             catch_exceptions=False,
         )
 
-        mock_create.assert_called_once_with(mock_load_meta.return_value)
+        mock_create.assert_called_once_with(mock_dict_to_meta.return_value)
         self.assertSuccess(result)
 
     @patch("datafaker.cli.create.sorted_non_vocabulary_tables")
@@ -515,7 +521,6 @@ class TestsCliCreate(GeneratesDBTestCase):
     """Tests that use the CLI to generate output in the destination database."""
 
     use_temporary_cwd = True
-    dst_schema_name = "fake.dstschema"
 
     def setUp(self) -> None:
         """Set the runner with the environment variables we need."""
@@ -526,7 +531,7 @@ class TestsCliCreate(GeneratesDBTestCase):
                 "SRC_DSN": self.dsn,
                 "SRC_SCHEMA": None,
                 "DST_DSN": self.dst_dsn,
-                "DST_SCHEMA": None,
+                "DST_SCHEMA": self.dst_schema_name,
             },
         )
 
@@ -562,13 +567,13 @@ class TestsCliCreate(GeneratesDBTestCase):
         self.assertSuccess(result)
 
 
-class TestCliCreateDuckDb(TestsCliCreate):
+class TestCliCreateDuckDb(DuckDbMixin, TestsCliCreate):
     """Tests that use the CLI to generate output in a DuckDB database."""
 
-    database_type = DuckTestDb
 
-
-class TestCliCreateMsSql(TestsCliCreate):
+class TestCliCreateMsSql(MsSqlMixin, TestsCliCreate):
     """Tests that use the CLI to generate output in an MS Sql database."""
 
-    database_type = MsSqlTestDb
+
+class TestCliCreateSnowflake(SnowflakeMixin, TestsCliCreate):
+    """Tests that use the CLI to generate output in a Snowflake database."""

@@ -18,15 +18,16 @@ import os
 from tempfile import mkstemp
 
 import yaml
+from pytest import mark
 from sqlalchemy import Column, MetaData, Table, Text
 from sqlalchemy import create_engine as sa_create_engine
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects import mssql as mssql_dialect  # noqa: PLC0415
 from sqlalchemy.schema import CreateTable
 
 from datafaker.make import make_src_stats, make_tables_file
 from datafaker.proposers.choice import ZipfChoiceProposer  # noqa: PLC0415
-from tests.utils import DatafakerTestCase, GeneratesDBTestCase, MsSqlTestDb
+from tests.utils import GeneratesDBTestCase, MsSqlMixin
 
 _EXPECTED_TABLES = frozenset(
     {"manufacturer", "model", "string", "player", "signature_model"}
@@ -38,14 +39,12 @@ _EXPECTED_TABLES = frozenset(
 # ---------------------------------------------------------------------------
 
 
-class MSSQLFunctionalTestCase(GeneratesDBTestCase):
+@mark.mssql
+class MSSQLFunctionalTestCase(MsSqlMixin, GeneratesDBTestCase):
     """End-to-end tests exercising the full datafaker pipeline against SQL Server."""
 
-    database_type = MsSqlTestDb
     dump_file_path = "instrument.sql"
     database_name = "instrument"
-    schema_name = None
-    dst_schema_name = "dst"
 
     def setUp(self) -> None:
         super().setUp()
@@ -54,22 +53,8 @@ class MSSQLFunctionalTestCase(GeneratesDBTestCase):
         self.orm_fd, self.orm_file_path = mkstemp(".yaml", "orm_", text=True)
         with os.fdopen(self.orm_fd, "w", encoding="utf-8") as fh:
             fh.write(
-                make_tables_file(
-                    self.dsn, self.schema_name, False, engine=self.sync_engine
-                )
+                make_tables_file(self.dsn, self.schema, False, engine=self.sync_engine)
             )
-
-    def tearDown(self) -> None:
-        # Dispose connection pools so the next setUp can drop these databases.
-        if hasattr(self, "sync_engine"):
-            self.sync_engine.dispose()
-        if hasattr(self, "dst_engine") and self.dst_engine is not None:
-            self.dst_engine.dispose()
-        if self.database is not None:
-            self.database.close()
-        if self.dst_database is not None:
-            self.dst_database.close()
-        DatafakerTestCase.tearDown(self)
 
     # ------------------------------------------------------------------
     # Tests
@@ -101,7 +86,7 @@ class MSSQLFunctionalTestCase(GeneratesDBTestCase):
         loop = asyncio.new_event_loop()
         try:
             src_stats = loop.run_until_complete(
-                make_src_stats(self.dsn, {}, self.schema_name)
+                make_src_stats(self.dsn, {}, self.schema)
             )
         finally:
             loop.close()
@@ -115,9 +100,15 @@ class MSSQLFunctionalTestCase(GeneratesDBTestCase):
         assert self.dst_engine is not None
         with self.dst_engine.connect() as conn:
             count = conn.execute(
-                text(f"SELECT COUNT(*) FROM {self.dst_schema_name}.manufacturer")
+                # pylint: disable=not-callable
+                select(func.count()).select_from(
+                    self.dst_metadata.tables["manufacturer"]
+                )
             ).scalar()
-        self.assertGreater(count, 0, "Expected rows in manufacturer after create-data")
+        assert count is not None
+        self.assertGreater(
+            int(count), 0, "Expected rows in manufacturer after create-data"
+        )
 
     def test_dialect_rand(self) -> None:
         """ChoiceProposer compiles its query with NEWID() not RANDOM() for mssql."""

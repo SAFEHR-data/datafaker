@@ -302,10 +302,21 @@ def _integer_generator(column: Column) -> tuple[str, dict[str, str]]:
     )
 
 
-_YEAR_SUMMARY_QUERY = (
-    "SELECT MIN(y) AS start, MAX(y) AS end FROM "
-    '(SELECT EXTRACT(YEAR FROM {column}) AS y FROM "{table}") AS years'
-)
+def _bit_generator(column: Column) -> tuple[str, dict[str, str]]:
+    """
+    Get the default BIT generator.
+
+    :param column: The column to get the generator for.
+    :return: A pair consisting of the name of a generator and its
+        arguments.
+    """
+    length = getattr(column.type, "length", None)
+    if not isinstance(length, int):
+        length = 1
+    return (
+        "generic.bit_provider.bits",
+        {"bitlength": str(length)},
+    )
 
 
 @dataclass
@@ -318,9 +329,9 @@ class GeneratorInfo:
     # An arg type is a callable turning the returned value into a Python type to
     # pass as an argument to the generator.
     arg_types: dict[str, Callable] = field(default_factory=dict)
-    # True if we should see if we can treat this column as a choice from a finite set
-    numeric: bool = False
     # True if we should see if we can treat this column as an amount with a distribution
+    numeric: bool = False
+    # True if we should see if we can treat this column as a choice from a finite set
     choice: bool = False
 
 
@@ -371,13 +382,13 @@ _COLUMN_TYPE_TO_GENERATOR_INFO: dict[Any, GeneratorInfo] = {
         generator="generic.bytes_provider.bytes",
     ),
     sqltypes.Uuid: GeneratorInfo(
-        generator="generic.cryptographic.uuid",
+        generator="generic.cryptographic.uuid_object",
     ),
     postgresql.UUID: GeneratorInfo(
-        generator="generic.cryptographic.uuid",
+        generator="generic.cryptographic.uuid_object",
     ),
     mssql.UNIQUEIDENTIFIER: GeneratorInfo(
-        generator="generic.cryptographic.uuid",
+        generator="generic.cryptographic.uuid_object",
     ),
     sqltypes.String: GeneratorInfo(
         generator=_string_generator,
@@ -386,6 +397,11 @@ _COLUMN_TYPE_TO_GENERATOR_INFO: dict[Any, GeneratorInfo] = {
     snowflake_types.TIMESTAMP_LTZ: GeneratorInfo(
         generator="generic.datetime.datetime",
         arg_types={"start": int, "end": int},
+    ),
+    # More important than you think!
+    # For some reason MsSQL booleans get rendered as postgresql.BIT(1)
+    postgresql.BIT: GeneratorInfo(
+        generator=_bit_generator,
     ),
 }
 
@@ -723,7 +739,7 @@ def make_tables_file(
     meta_dict = metadata_to_dict(metadata, schema_name, engine, parquet_dir)
     inspector = sqlalchemy.inspect(engine)
     if hasattr(inspector, "get_view_names"):
-        view_names = set(inspector.get_view_names())
+        view_names = set(inspector.get_view_names(schema=schema_name))
     else:
         view_names = set()
 

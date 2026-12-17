@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 
-from sqlalchemy import func, select
+from sqlalchemy import Table, func, select
 
 from datafaker.dialects import random_sample
 from datafaker.interactive.base import (
@@ -59,7 +59,7 @@ to exit this program."""
     NOTE_TEXT_TABLE_WITH_NAME = "{0} (name column: {1})"
 
     def make_table_entry(
-        self, table_name: str, table_config: Mapping
+        self, table: Table, table_config: Mapping
     ) -> TableCmdTableEntry | None:
         """
         Make a table entry for the named table.
@@ -72,24 +72,18 @@ to exit this program."""
         if not isinstance(nc, str):
             nc = None
         if table_config.get("ignore", False):
-            return TableCmdTableEntry(
-                table_name, TableType.IGNORE, nc, TableType.IGNORE, nc
-            )
+            return TableCmdTableEntry(table, TableType.IGNORE, nc, TableType.IGNORE, nc)
         if table_config.get("vocabulary_table", False):
             return TableCmdTableEntry(
-                table_name, TableType.VOCABULARY, nc, TableType.VOCABULARY, nc
+                table, TableType.VOCABULARY, nc, TableType.VOCABULARY, nc
             )
         if table_config.get("primary_private", False):
             return TableCmdTableEntry(
-                table_name, TableType.PRIVATE, nc, TableType.PRIVATE, nc
+                table, TableType.PRIVATE, nc, TableType.PRIVATE, nc
             )
         if table_config.get("num_rows_per_pass", 1) == 0:
-            return TableCmdTableEntry(
-                table_name, TableType.EMPTY, nc, TableType.EMPTY, nc
-            )
-        return TableCmdTableEntry(
-            table_name, TableType.GENERATE, nc, TableType.GENERATE, nc
-        )
+            return TableCmdTableEntry(table, TableType.EMPTY, nc, TableType.EMPTY, nc)
+        return TableCmdTableEntry(table, TableType.GENERATE, nc, TableType.GENERATE, nc)
 
     def __init__(
         self,
@@ -117,7 +111,7 @@ to exit this program."""
         """Set the prompt according to the current table and its type."""
         if self.table_index < len(self.table_entries):
             entry = self.table_entries[self.table_index]
-            self.prompt = TYPE_PROMPT[entry.new_type].format(entry.name)
+            self.prompt = TYPE_PROMPT[entry.new_type].format(entry.table.name)
         else:
             self.prompt = "(table) "
 
@@ -128,7 +122,7 @@ to exit this program."""
                 entry.old_type != entry.new_type
                 or entry.old_name_column != entry.new_name_column
             ):
-                table = self.get_table_config(entry.name)
+                table = self.get_table_config(entry.table.name)
                 if (
                     entry.old_type == TableType.EMPTY
                     and table.get("num_rows_per_pass", 1) == 0
@@ -159,11 +153,11 @@ to exit this program."""
                     table["name_column"] = entry.new_name_column
                 else:
                     table.pop("name_column", None)
-                self.set_table_config(entry.name, table)
+                self.set_table_config(entry.table.name, table)
 
-    def _get_referenced_tables(self, from_table_name: str) -> set[str]:
+    def _get_referenced_tables(self, from_table: Table) -> set[str]:
         """Get all the tables referenced by this table's foreign keys."""
-        from_meta = self.metadata.tables[from_table_name]
+        from_meta = self.metadata.tables[from_table.name]
         return {
             fk.column.table.name for col in from_meta.columns for fk in col.foreign_keys
         }
@@ -174,7 +168,7 @@ to exit this program."""
         for from_entry in self.table_entries:
             from_t = from_entry.new_type
             if from_t == TableType.VOCABULARY:
-                referenced = self._get_referenced_tables(from_entry.name)
+                referenced = self._get_referenced_tables(from_entry.table)
                 for ref in referenced:
                     to_entry = self._find_entry_by_table_name(ref)
                     if (
@@ -184,8 +178,8 @@ to exit this program."""
                         failures.append(
                             (
                                 self.WARNING_TEXT_VOCAB_TO_NON_VOCAB,
-                                from_entry.name,
-                                to_entry.name,
+                                from_entry.table.name,
+                                to_entry.table.name,
                             )
                         )
         return failures
@@ -196,7 +190,7 @@ to exit this program."""
         for from_entry in self.table_entries:
             from_t = from_entry.new_type
             if from_t in {TableType.GENERATE, TableType.PRIVATE}:
-                referenced = self._get_referenced_tables(from_entry.name)
+                referenced = self._get_referenced_tables(from_entry.table)
                 for ref in referenced:
                     to_entry = self._find_entry_by_table_name(ref)
                     if to_entry is not None and to_entry.new_type in {
@@ -206,8 +200,8 @@ to exit this program."""
                         warnings.append(
                             (
                                 self.WARNING_TEXT_NON_EMPTY_TO_EMPTY,
-                                from_entry.name,
-                                to_entry.name,
+                                from_entry.table.name,
+                                to_entry.table.name,
                             )
                         )
         return warnings
@@ -235,7 +229,7 @@ to exit this program."""
             )
         else:
             new = entry.new_type.value
-        self.print(self.NOTE_TEXT_CHANGING, entry.name, old, new)
+        self.print(self.NOTE_TEXT_CHANGING, entry.table.name, old, new)
         return 1
 
     def do_quit(self, _arg: str) -> bool:
@@ -269,7 +263,7 @@ to exit this program."""
             old = entry.old_type
             new = entry.new_type
             becomes = "   " if old == new else "->" + TYPE_LETTER[new]
-            self.print("{0}{1} {2}", TYPE_LETTER[old], becomes, entry.name)
+            self.print("{0}{1} {2}", TYPE_LETTER[old], becomes, entry.table.name)
 
     def do_next(self, arg: str) -> None:
         """'next' = go to the next table, 'next tablename' = go to table 'tablename'."""
@@ -288,7 +282,9 @@ to exit this program."""
     ) -> list[str]:
         """Get the completions for tables and columns."""
         return [
-            entry.name for entry in self.table_entries if entry.name.startswith(text)
+            table_name
+            for table_name in (entry.table.name for entry in self.table_entries)
+            if table_name.startswith(text)
         ]
 
     def do_previous(self, _arg: str) -> None:

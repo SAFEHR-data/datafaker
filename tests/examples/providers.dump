@@ -50,3 +50,5 @@ SET default_table_access_method = heap;
 CREATE TABLE public.patient (
     sex text NOT NULL
 );
+
+ALTER TABLE public.patient OWNER TO postgres;

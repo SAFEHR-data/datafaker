@@ -180,6 +180,16 @@ def compile_seconds_difference_mssql(
     return f"CAST(DATEDIFF(second, {e2}, {e1}) AS FLOAT)"
 
 
+@compiles(SecondsDifference, "snowflake")
+def compile_seconds_difference_snowflake(
+    element: SecondsDifference, compiler: Any, **kw: Any
+) -> str:
+    """Snowflake equivalent: EXTRACT(EPOCH FROM …) is not available; use DATEDIFF."""
+    e1 = compiler.process(element.expr1, **kw)
+    e2 = compiler.process(element.expr2, **kw)
+    return f"CAST(DATEDIFF(second, {e2}, {e1}) AS FLOAT)"
+
+
 class StdDev(ColumnElement[float]):  # pylint: disable=too-many-ancestors
     """Represent getting the difference between times in seconds."""
 
@@ -752,3 +762,41 @@ def compile_timestampltz_ddb(
 ) -> str:
     """Render TIMESTAMP_LTZ as TIMESTAMP_LTZ."""
     return compiler.visit_TIMESTAMP_LTZ(element, **kw)
+
+
+class Bit(ColumnElement[int]):  # pylint: disable=too-many-ancestors
+    """Casts an integer to BIT."""
+
+    expr: ColumnElement[int]
+
+    _traverse_internals = [
+        ("expr", InternalTraversal.dp_clauseelement),
+    ]
+
+    def __init__(
+        self,
+        bitlength: int,
+        expr: ColumnElement[int],
+    ) -> None:
+        """
+        Make a Bit.
+
+        :param bitlength: The number of bits in the type.
+        :param expr: The value.
+        """
+        self.bitlength = bitlength
+        self.expr = expr
+
+    __sa_operate__ = ColumnElement.operate
+
+
+@compiles(Bit)
+def compile_bit_noop(element: Bit, compiler: Any, **kw: Any):
+    """Most dialects can just accept an integer for BIT."""
+    return compiler.process(element.expr, **kw)
+
+
+@compiles(Bit, "postgresql")
+def compile_bit_pgcast(element: Bit, compiler: Any, **kw: Any):
+    """Postgres requires a cast to bits (with the correct length)."""
+    return f"{compiler.process(element.expr, **kw)}::BIT({element.bitlength})"

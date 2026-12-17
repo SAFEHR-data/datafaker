@@ -39,8 +39,8 @@ fastparquet = "^2024.11.0"
 duckdb-sqlalchemy = "^1.5.2.2"
 ty = "^0.0.43"
 colorama = "^0.4.6"
-snowflake-sqlalchemy = "^1.11.1"
-snowflake-connector-python = { version = "<5.0.0", extras = [
+snowflake-sqlalchemy = "^2.1.0"
+snowflake-connector-python = { version = "^5.2.0", extras = [
     "secure-local-storage",
 ] }
 psycopg2 = "^2.9.13"
@@ -89,3 +89,10 @@ buildCommand = [
     "docs/esbonio-build",
 ]
 pythonCommand = ["poetry", "run", "python"]
+
+[tool.pytest.ini_options]
+markers = [
+    "mssql: Tests that use a MsSQL server (such as the local docker-compose.yaml)",
+    "snowflake: Tests that use a remote Snowflake instance",
+    "slow: Very slow tests.",
+]

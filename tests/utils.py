@@ -1,4 +1,4 @@
-"""Utilities for testing."""
+"""Utilities for testing."""  # pylint: disable=too-many-lines
 
 import asyncio
 import os
@@ -10,22 +10,27 @@ import sys
 import time
 import traceback
 from abc import ABC, abstractmethod
+from collections import defaultdict
 from collections.abc import MutableSequence, Sequence, Set
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 from subprocess import run
 from tempfile import mkdtemp, mkstemp
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 from unittest import SkipTest, TestCase
 
 import duckdb
+import parsy
 import sqlalchemy
 import testing.postgresql
 import yaml
 from prettytable import PrettyTable
-from sqlalchemy import Engine, MetaData, create_engine
+from pytest import mark
+from sqlalchemy import Engine, MetaData, create_engine, insert, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlalchemy_utils import create_database
 
 from datafaker import settings
@@ -41,7 +46,7 @@ from datafaker.interactive.base import DbCmd
 from datafaker.make import make_src_stats, make_tables_file
 from datafaker.serialize_metadata import dict_to_metadata, metadata_to_dict
 from datafaker.theme import ThemeEntry, set_active_theme
-from datafaker.utils import T
+from datafaker.utils import T, logger
 
 
 @lru_cache(1)
@@ -66,6 +71,8 @@ def get_test_settings(
 
 class TestDatabaseBase(ABC):
     """Abstract base class for test databases."""
+
+    integer = "INTEGER"
 
     @classmethod
     @abstractmethod
@@ -96,13 +103,13 @@ class TestDatabaseBase(ABC):
     def run_sql(self, sql_file: Path) -> None:
         """Run the provided SQL file on the test database."""
 
-    def create_empty(  # pylint: disable=unused-argument
-        self,
-        name: str,
-        schema_name: str | None,
-    ) -> None:
+    def get_schema(self) -> str | None:
+        """Get the schema of this database, if it is necessary."""
+        return None
+
+    def create_empty(self) -> None:
         """Create an empty database and return the DSN string."""
-        dsn = self.get_dsn(name)
+        dsn = self.get_dsn("dst")
         create_database(dsn)
 
 
@@ -249,11 +256,7 @@ class DuckTestDb(TestDatabaseBase):
         duckdb_con.execute(sanitized)
         duckdb_con.close()
 
-    def create_empty(  # pylint: disable=unused-argument
-        self,
-        name: str,
-        schema_name: str | None,
-    ) -> None:
+    def create_empty(self) -> None:
         """
         The standard SQLAlchemy database creation tool doesn't work for DuckDB.
 
@@ -387,17 +390,15 @@ END""")
                 if sql:
                     conn.execute(sql)
 
-    def create_empty(self, name: str, schema_name: str | None) -> None:
-        """Drop (if exists) and create a fresh SQL Server database named ``name``."""
+    def create_empty(self) -> None:
+        """Drop (if exists) and create a fresh SQL Server database named ``dst``."""
         import pyodbc  # noqa: F401 pylint: disable=import-outside-toplevel
 
-        qname = self.prefix + name
+        qname = self.prefix + "dst"
         instructions = [
             f"CREATE DATABASE [{qname}]",
             f"USE [{qname}]",
         ]
-        if schema_name:
-            instructions.append(f"CREATE SCHEMA [{schema_name}]")
         self._drop_databases_then([qname], instructions)
         self.db_names.append(qname)
 
@@ -460,6 +461,236 @@ END""")
         )
 
 
+def _floating_point():
+    """Get a parser for a floating-point number."""
+    return parsy.regex(r"-?[0-9]+(?:\.[0-9]+)?(?:e[\+\-]?[0-9]+)?").map(float)
+
+
+def _stringi(m: str):
+    """Get a case-insensitive parser for a string (returns ``m``)."""
+    return parsy.string(m, transform=lambda s: s.upper())
+
+
+def _boolean_value():
+    """Get a parser for boolean values."""
+    return _stringi("TRUE").result(True) | _stringi("FALSE").result(False)
+
+
+def generate(s: str):
+    """Return a ty friendly parsy generate decorator."""
+    return lambda fn: parsy.generate(fn).desc(s)  # pylint: disable=no-member
+
+
+@generate("SQL string")
+def _string_value():
+    """Parse for SQL string values."""
+    yield parsy.string("'")
+    chars = yield (
+        parsy.string("''").result("'") | parsy.test_char(lambda c: c != "'", "not '")
+    ).many()
+    yield parsy.string("'")
+    return "".join(chars)
+
+
+def _sql_literal():
+    """Get a parser for a literal value."""
+    return (
+        _floating_point()
+        | _stringi("NULL").result(None)
+        | _boolean_value()
+        | _string_value
+    )
+
+
+@generate("INSERT INTO clause")
+def _insert_into():
+    """Parse INSERT INTO table VALUES (u, v, w)"""
+    yield parsy.string("INSERT INTO ")
+    yield parsy.string('"').optional()
+    table_name = yield parsy.regex("[A-Za-z_][A-Za-z0-9_.]*")
+    yield parsy.string('"').optional()
+    yield parsy.string(" VALUES ")
+    arguments = yield (
+        parsy.string("(") >> _sql_literal().sep_by(parsy.string(", "))
+    ) << parsy.string(")")
+    return (table_name, arguments)
+
+
+class SnowflakeTestDb(TestDatabaseBase):
+    """Test Snowflake database."""
+
+    integer = "DECIMAL(38, 0)"
+
+    _SQL_REMOVALS_RE = re.compile(
+        r"^(CREATE DATABASE .*;)|(\\.*)|(ALTER [^;]* OWNER TO [^;]*;)|(\bUSING\s+btree)|(\-\-.*$)",
+        re.MULTILINE,
+    )
+    # Postgres' default stupid time format, ignoring time zone for now
+    _TIME_FORMAT_RE = re.compile(
+        r"'([A-Z][a-z]+ \d+ \d\d:\d\d:\d\d \d\d\d\d) ([A-Z+\-0-9:]+)'"
+    )
+    _EOL_RE = re.compile(r";$", re.MULTILINE)
+    _PUBLIC_SCHEMA = re.compile(r"(\s)public\.")
+    _ALTER_TABLE = re.compile(r"(ALTER\s+TABLE\s+)ONLY\s+")
+    _CREATE_TABLE = re.compile(
+        r'\bCREATE[ \r\n\t]+TABLE[ \r\n\t]+"?([a-zA-Z_0-9.]+)"?[ \r\n\t]*\(([^;]*)\)'
+    )
+    _TABLE_COLUMNS = re.compile(r"(?:^|,)[ \r\n\t]*([A-Za-z0-9_]+)[ \r\n\t]+")
+    _INSERT_INTO = re.compile(
+        r'INSERT[ \r\n\t]+INTO[ \r\n\t]+"?([A-Za-z0-9_]+)"?[ \r\n\t]+VALUES[ \r\n\t]+\(([^;]*)\)'
+    )
+
+    _snowflake_engine: Engine | None = None
+
+    @classmethod
+    def get_snowflake_dsn(cls) -> str | None:
+        """Get a Snowflake DSN, or None if the environment variables are not set."""
+        return os.environ.get("SNOWFLAKE_TEST_DSN")
+
+    @classmethod
+    def skip(cls) -> str | None:
+        """Return None if Snowflake is specified in the environment."""
+        dsn = cls.get_snowflake_dsn()
+        if dsn:
+            return None
+        return "Skipping Snowflake because the environment variables SNOWFLAKE_TEST_DSN is not set."
+
+    @classmethod
+    def setup(cls) -> None:
+        """Set up the class."""
+        cls.final()
+        dsn = cls.get_snowflake_dsn()
+        if dsn is not None:
+            cls._snowflake_engine = create_engine(
+                dsn,
+                paramstyle="qmark",
+                connect_args={
+                    "paramstyle": "qmark",
+                    "CLIENT_STAGE_ARRAY_BINDING_THRESHOLD": 65536,
+                },
+            )
+
+    @classmethod
+    def final(cls) -> None:
+        """Clean up the class."""
+        if cls._snowflake_engine is not None:
+            cls._snowflake_engine.dispose()
+            cls._snowflake_engine = None
+
+    def execute_snowflake(self, commands: Iterable[Any]) -> bool:
+        """Execute commands on the test Snowflake database."""
+        if not self._snowflake_engine:
+            return False
+        with Session(self._snowflake_engine, autoflush=False) as session:
+            for command in commands:
+                session.execute(command)
+        return True
+
+    def execute_snowflake_sql(self, sqls: Iterable[str]) -> bool:
+        """Execute SQL statements on the test Snowflake database."""
+        return self.execute_snowflake(text(sql) for sql in sqls)
+
+    def execute_snowflake_bulk_insert(
+        self, table_name: str, data: list[dict[str, Any]]
+    ) -> bool:
+        """Insert the data specified into the table specified."""
+        if not self._snowflake_engine or not data:
+            return False
+        metadata = MetaData()
+        metadata.reflect(self._snowflake_engine)
+        if table_name not in metadata.tables:
+            logger.error('No such table "%s"', table_name)
+            return False
+        logger.info("Writing data to table %s", table_name)
+        with Session(self._snowflake_engine) as session:
+            session.execute(insert(metadata.tables[table_name]), data)
+            session.commit()
+        return True
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialize SnowflakeTestDb"""
+        super().__init__(*args, **kwargs)
+        random_part = "".join(random.choice(string.ascii_letters) for _ in range(8))
+        time_part = time.strftime("%Y%m%d", time.gmtime())
+        self._schema_name: str | None = f"test{random_part}_{time_part}"
+        self._open_schema_name: str | None = None
+        self.open()
+
+    def open(self) -> None:
+        """Start the test database"""
+        self.close()
+        assert self._schema_name
+        if not self.execute_snowflake([CreateSchema(self._schema_name)]):
+            logger.error("Could not create schema")
+        self._open_schema_name = self._schema_name
+
+    def close(self) -> None:
+        """Tear down the test database."""
+        if self._open_schema_name is not None:
+            if not self.execute_snowflake([DropSchema(self._open_schema_name)]):
+                logger.error("Could not drop schema")
+            self._open_schema_name = None
+
+    def get_dsn(self, database_name: str | None) -> str:
+        """Get the DSN for the test database."""
+        return self.get_snowflake_dsn() or ""
+
+    def run_sql(self, sql_file: Path) -> None:  # pylint: disable=too-many-locals
+        """Run all the SQL commands in ``sql_file`` on the database."""
+        print("opening SQL file")
+        with sql_file.open() as sql_fh:
+            sql = sql_fh.read()
+        # Remove Postgresisms that Snowflake doesn't understand
+        sanitized2 = re.sub(self._SQL_REMOVALS_RE, "", sql)
+        # remove public. from all objects
+        sanitized1 = self._PUBLIC_SCHEMA.sub("\\1", sanitized2)
+        # Convert time formats
+        sanitized = re.sub(
+            self._TIME_FORMAT_RE,
+            lambda tf: time.strftime(
+                f"(TIMESTAMPTZ '%Y-%m-%d %H:%M:%S {tf.group(2)}')",
+                time.strptime(tf.group(1), "%B %d %H:%M:%S %Y"),
+            ),
+            sanitized1,
+        )
+        commands: list[str] = []
+        table_column_list: dict[str, list[str]] = {}
+        table_to_data: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for line1 in self._EOL_RE.split(sanitized):
+            line = self._ALTER_TABLE.sub(lambda m: m.group(1), line1.strip())
+            if create_table := self._CREATE_TABLE.search(line):
+                table_name, table_defn = create_table.groups()
+                table_column_list[table_name] = self._TABLE_COLUMNS.findall(table_defn)
+                commands.append(line)
+            elif self._INSERT_INTO.search(line):
+                try:
+                    table_name, values = _insert_into.parse(line)
+                    if column_list := table_column_list.get(table_name):
+                        value_map = {
+                            col_name: values[i]
+                            for i, col_name in enumerate(column_list[: len(values)])
+                        }
+                        table_to_data[table_name].append(value_map)
+                    else:
+                        logger.warning("Unexpected number of values: %s", line)
+                except parsy.ParseError as e:
+                    logger.warning("Could not parse INSERT INTO: %s", line)
+                    logger.debug(e)
+            elif line:
+                commands.append(line)
+        self.execute_snowflake_sql(commands)
+        for table_name, data in table_to_data.items():
+            self.execute_snowflake_bulk_insert(table_name, data)
+
+    def get_schema(self) -> str | None:
+        """Get the schema of this database."""
+        return self._schema_name
+
+    def create_empty(self) -> None:
+        """Do nothing, we just use the empty schema ``open`` made in the test database."""
+        return
+
+
 class DatafakerTestCase(TestCase):
     """Parent class for all TestCases in datafaker."""
 
@@ -470,7 +701,7 @@ class DatafakerTestCase(TestCase):
     database_name: str | None = None
     use_temporary_cwd = False
     copy_files: list[str] = []
-    copy_from_directory: Path = Path(".")
+    copy_from_directory: Path | None = None
 
     def get_abs_example_dir(self) -> Path:
         """Get an absolute path to the examples directory."""
@@ -486,12 +717,13 @@ class DatafakerTestCase(TestCase):
         if self.use_temporary_cwd:
             self.start_dir = os.getcwd()
             self.working_dir = mkdtemp("test")
-            from_dir = resources.files(sys.modules["tests"]) / str(
-                self.copy_from_directory
-            )
-            for cf in self.copy_files:
-                with resources.as_file(from_dir / cf) as cff:
-                    shutil.copy(cff, self.working_dir)
+            if self.copy_from_directory is not None:
+                from_dir = resources.files(sys.modules["tests"]) / str(
+                    self.copy_from_directory
+                )
+                for cf in self.copy_files:
+                    with resources.as_file(from_dir / cf) as cff:
+                        shutil.copy(cff, self.working_dir)
             os.chdir(self.working_dir)
 
     def tearDown(self) -> None:
@@ -499,6 +731,7 @@ class DatafakerTestCase(TestCase):
             os.chdir(self.start_dir)
             shutil.rmtree(self.working_dir)
         super().tearDown()
+        logger.info("Test '%s' finished.", self.id())
 
     def assertReturnCode(  # pylint: disable=invalid-name
         self, result: Any, expected_code: int
@@ -527,6 +760,17 @@ class DatafakerTestCase(TestCase):
             errors.append(f"Process unexpectedly produced error text:\n{result.stderr}")
         if errors:
             self.fail("\n".join(errors))
+
+    def get_output(self, result: Any) -> set[str]:
+        """Get all the lines output to stdout, having removed any superfluous lines."""
+        return {
+            line
+            for line in result.stdout.split("\n")
+            if line
+            and not line.startswith("Going to open:")
+            and not line.startswith("A browser window should have opened")
+            and not line.startswith("Initiating login request")
+        }
 
     def assertFailure(self, result: Any) -> None:  # pylint: disable=invalid-name
         """Give details for a subprocess result and raise if the result isn't bad."""
@@ -632,21 +876,7 @@ class RequiresDBTestCase(
     reflected from that engine.
     """
 
-    database_type: type[TestDatabaseBase] = PostgresTestDb
-    dst_schema_name: str | None = None
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        super().setUpClass()
-        skip_msg = cls.database_type.skip()
-        if skip_msg:
-            raise SkipTest(skip_msg)
-        cls.database_type.setup()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.database_type.final()
-        super().tearDownClass()
+    database_type = PostgresTestDb
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialise RequiresDBTestCase."""
@@ -655,25 +885,50 @@ class RequiresDBTestCase(
         self.metadata = MetaData()
         self.engine: MaybeAsyncEngine
         self.sync_engine: Engine
-        self.dst_name: str | None = None
         self.dst_database: TestDatabaseBase | None = None
         self.dst_metadata = MetaData()
         self.dst_engine: Engine | None = None
 
     @property
+    def schema(self) -> str | None:
+        """Get the schema name if it exists."""
+        if self.database is None:
+            return None
+        if self.schema_name is not None:
+            return self.schema_name
+        # Snowflake, for example, makes its own schema name for each test database
+        return self.database.get_schema()
+
+    @property
+    def dst_schema_name(self) -> str | None:
+        """Get the schema name for the destination database."""
+        if self.dst_database is None:
+            return None
+        return self.dst_database.get_schema()
+
+    @property
     def dst_dsn(self) -> str:
         """Get the database connection string."""
         assert self.dst_database is not None
-        return self.dst_database.get_dsn(self.dst_name)
+        return self.dst_database.get_dsn("dst")
 
     def _create_engine(self) -> None:
         assert self.database is not None
         self.engine = create_db_engine(
             self.database.get_dsn(self.database_name),
-            schema_name=self.schema_name,
+            schema_name=self.schema,
             use_asyncio=self.use_asyncio,
         )
         self.sync_engine = get_sync_engine(self.engine)
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.database_type.setup()
+        skip_msg = cls.database_type.skip()
+        if skip_msg:
+            raise SkipTest(skip_msg)
+        cls.database_type.setup()
 
     def setUp(self) -> None:
         super().setUp()
@@ -686,6 +941,22 @@ class RequiresDBTestCase(
             self.database.run_sql(self.get_abs_example_dir() / self.dump_file_path)
         self._create_engine()
         self.metadata.reflect(self.sync_engine)
+
+    def tearDown(self) -> None:
+        assert self.database is not None
+        if hasattr(self, "sync_engine"):
+            self.sync_engine.dispose()
+        if self.dst_engine is not None:
+            self.dst_engine.dispose()
+        if self.dst_database is not None:
+            self.dst_database.close()
+        self.database.close()
+        super().tearDown()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        super().tearDownClass()
+        cls.database_type.final()
 
     def sql(self, sql: str) -> None:
         """
@@ -715,26 +986,14 @@ class RequiresDBTestCase(
             )
         )
 
-    def make_destination_database(self, name: str) -> None:
+    def make_destination_database(self) -> None:
         """Make an empty destination database."""
-        self.dst_name = name
         if self.dst_database is None:
             self.dst_database = self.database_type()
         else:
             self.dst_database.open()
-        self.dst_database.create_empty(name, self.dst_schema_name)
+        self.dst_database.create_empty()
         self._create_engine_dst()
-
-    def tearDown(self) -> None:
-        assert self.database is not None
-        if hasattr(self, "sync_engine"):
-            self.sync_engine.dispose()
-        if self.dst_engine is not None:
-            self.dst_engine.dispose()
-        if self.dst_database is not None:
-            self.dst_database.close()
-        self.database.close()
-        super().tearDown()
 
     @property
     def dsn(self) -> str:
@@ -763,9 +1022,9 @@ class GeneratesDBTestCase(RequiresDBTestCase):
         # Generate the `orm.yaml` from the database
         self.orm_fd, self.orm_file_path = mkstemp(".yaml", "orm_", text=True)
         with os.fdopen(self.orm_fd, "w", encoding="utf-8") as orm_fh:
-            orm_fh.write(make_tables_file(self.dsn, self.schema_name, False))
+            orm_fh.write(make_tables_file(self.dsn, self.schema, False))
         # Create a separate empty destination database
-        self.make_destination_database("dst")
+        self.make_destination_database()
 
     def set_configuration(self, config: Mapping[str, Any]) -> None:
         """Accepts a configuration file, writes it out."""
@@ -781,7 +1040,7 @@ class GeneratesDBTestCase(RequiresDBTestCase):
         """
         loop = asyncio.new_event_loop()
         src_stats = loop.run_until_complete(
-            make_src_stats(self.dsn, config, self.schema_name)
+            make_src_stats(self.dsn, config, self.schema)
         )
         loop.close()
         self.stats_fd, self.stats_file_path = mkstemp(".yaml", "src_stats_", text=True)
@@ -846,6 +1105,7 @@ class TestDbCmdMixin(DbCmd):
         self.column_items: MutableSequence[Sequence[str]] = []
         self.columns: Mapping[str, Sequence[Any]] = {}
 
+    # pylint: disable=redefined-outer-name
     def print(self, text: str, *args: Any, **kwargs: Any) -> None:
         """Capture the printed message."""
         self.messages.append((text, args, kwargs))
@@ -887,3 +1147,25 @@ class TestDbCmdMixin(DbCmd):
         if roles == [""]:
             return set()
         return set(roles)
+
+
+class DuckDbMixin:
+    """RequiresDBTestCase mixin for DuckDB."""
+
+    database_type = DuckTestDb
+
+
+@mark.mssql
+class MsSqlMixin:
+    """RequiresDBTestCase mixin for MsSql."""
+
+    schema_name = None
+    database_type = MsSqlTestDb
+
+
+@mark.snowflake
+class SnowflakeMixin:
+    """RequiresDBTestCase mixin for Snowflake."""
+
+    schema_name = None
+    database_type = SnowflakeTestDb
