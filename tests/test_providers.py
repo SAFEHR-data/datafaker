@@ -31,7 +31,6 @@ class ColumnValueProviderTestCase(RequiresDBTestCase):
 
     def test_column_value_present(self) -> None:
         """Test the key method."""
-        # pylint: disable=invalid-name
 
         with self.sync_engine.connect() as conn:
             patient = self.metadata.tables["patient"]
