@@ -36,6 +36,8 @@ PRIVACY_GROUPS: dict[str, str] = {
     "synthetic": "Synthetic-data privacy",
 }
 
+DOMAIN_GROUPS: dict[Domain, dict[str, str]] = {Domain.PRIVACY: PRIVACY_GROUPS}
+
 
 class Outcome(str, Enum):
     """The result of one check, or of a whole domain gate."""
