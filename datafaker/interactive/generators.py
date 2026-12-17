@@ -419,9 +419,18 @@ information about the columns in the current table. Use 'peek',
             self.prompt = f"({table_name}) "
             return
         table = self.table_metadata()
-        columns = [
-            c + "[pk]" if table.columns[c].primary_key else c for c in prop_info.columns
-        ]
+
+        def add_suffix(column: str) -> str:
+            """Add a suffix for this named column."""
+            c = table.columns[column]
+            if c.primary_key:
+                return column + "[pk]"
+            if c.foreign_keys:
+                fkey = next(iter(c.foreign_keys))
+                return column + f"[fk to {fkey.column.table.name}]"
+            return column
+
+        columns = [add_suffix(c) for c in prop_info.columns]
         gen = f" ({prop_info.proposer.name()})" if prop_info.proposer else ""
         self.prompt = f"({table_name}.{','.join(columns)}{gen}) "
 
@@ -1011,7 +1020,7 @@ information about the columns in the current table. Use 'peek',
         vals = []
         src_stat2kwarg = {v: k for k, v in prop.nominal_kwargs().items()}
         for n in sacs.keys():
-            src_stat = f'SRC_STATS["auto__{Table.name}"]["results"][0]["{n}"]'
+            src_stat = f'SRC_STATS["auto__{table.name}"]["results"][0]["{n}"]'
             if src_stat in src_stat2kwarg:
                 ak = src_stat2kwarg[src_stat]
                 if ak in kwa:
