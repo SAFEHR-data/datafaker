@@ -2,11 +2,26 @@
 
 import unittest
 
+from snowflake.sqlalchemy import TIMESTAMP_LTZ, dialect as snowflake_dialect
 from sqlalchemy import column, literal_column, select, table
 from sqlalchemy.dialects import mssql, postgresql
 from sqlalchemy.engine import Dialect
 
 from datafaker.dialects import random_sample
+
+
+class TestSnowflakeTypes(unittest.TestCase):
+    """Tests for Snowflake type compilation."""
+
+    def test_timestamp_ltz_compiles_for_snowflake_and_postgresql(self) -> None:
+        timestamp = TIMESTAMP_LTZ()
+        self.assertEqual(
+            str(timestamp.compile(dialect=snowflake_dialect())), "TIMESTAMP_LTZ"
+        )
+        self.assertEqual(
+            str(timestamp.compile(dialect=postgresql.dialect())),
+            "TIMESTAMP WITHOUT TIME ZONE",
+        )
 
 
 class TestRandomSample(unittest.TestCase):
