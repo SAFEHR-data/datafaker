@@ -110,6 +110,21 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
         self._insert(table, table.c.h, repeated)
         self._assert_not_proposed(table.c.h)
 
+    def test_part_of_composite_primary_key_is_not_proposed(self) -> None:
+        """Only the combination of a composite primary key is unique, so the
+        hash column alone may repeat (e.g. one file for many patients)."""
+        table = self._make_real_table(
+            Column("patient_id", Integer, primary_key=True),
+            Column("h", String(64), primary_key=True),
+        )
+        repeated = _hashes(5) * 4
+        with self.engine.begin() as connection:
+            connection.execute(
+                table.insert(),
+                [{"patient_id": i, "h": h} for i, h in enumerate(repeated)],
+            )
+        self._assert_not_proposed(table.c.h)
+
     def test_foreign_key_column_is_not_proposed(self) -> None:
         """A foreign key gets its values from the generated parent rows."""
         parent = Table(

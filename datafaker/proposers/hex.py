@@ -7,10 +7,6 @@ cannot work once more rows are needed than the sample holds,
 and it would copy real hashes into the synthetic data anyway. Instead this
 proposes ``generic.cryptographic.token_hex``, whose default of 32 random
 bytes gives exactly the same shape, from fresh random values.
-
-A ``String`` column is only considered if it must be unique (a primary key
-or a unique constraint/index) and is not a foreign key, and then only if
-a sample of its real values is mostly hex of the right length.
 """
 
 import re
@@ -18,16 +14,15 @@ import secrets
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import Column, Engine, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import Column, Engine
 from sqlalchemy.types import String
 
-from datafaker.dialects import random_sample
 from datafaker.proposers.base import (
     Proposer,
     ProposerFactory,
     get_column_type,
     has_unique_constraint,
+    sampled_match_fraction,
 )
 
 # Number of hex digits in each value: 32 bytes, two hex digits per byte.
@@ -44,27 +39,6 @@ SAMPLE_SIZE = 20
 # column can have a handful of legacy/malformed values without that meaning
 # the column as a whole isn't a hex column.
 MIN_MATCHING_FRACTION = 0.9
-
-
-def _sample_hex_looking_fraction(column: Column, engine: Engine) -> float | None:
-    """Sample real values from ``column`` and return the fraction that look like hex.
-
-    The sampled values are only matched against ``HEX_PATTERN``; they are
-    not kept or logged, as on real data they are real identifiers.
-
-    :return: The matching fraction in [0, 1], or None if no real (non-null)
-        values could be sampled at all (e.g. an empty table).
-    """
-    try:
-        stmt = random_sample(select(column).where(column.isnot(None)), SAMPLE_SIZE)
-        with engine.connect() as connection:
-            values = [row[0] for row in connection.execute(stmt)]
-    except SQLAlchemyError:
-        return None
-    if not values:
-        return None
-    matches = sum(1 for value in values if HEX_PATTERN.match(str(value)))
-    return matches / len(values)
 
 
 class HexProposer(Proposer):
@@ -102,8 +76,9 @@ class HexProposer(Proposer):
 class HexProposerFactory(ProposerFactory):
     """Propose a random hex generator for unique columns that hold hex strings.
 
-    Applies to a single ``String`` column that must be unique (a primary key
-    or a unique constraint/index), is not a foreign key (its values come from
+    Applies to a single ``String`` column that must be unique on its own (a
+    single-column primary key or a unique constraint/index), is not a
+    foreign key (its values come from
     the generated parent rows instead), is declared long enough to hold
     ``HEX_LENGTH`` characters, and whose real sampled values are mostly
     ``HEX_LENGTH`` lowercase hex digits (see ``_sample_hex_looking_fraction``).
@@ -119,11 +94,16 @@ class HexProposerFactory(ProposerFactory):
         column_type = get_column_type(column)
         if not isinstance(column_type, String) or column.foreign_keys:
             return []
-        if not (column.primary_key or has_unique_constraint([column])):
+        # column.primary_key is also True for each column of a multi-column
+        # primary key, where values can repeat (only the combination is unique).
+        is_sole_primary_key = (
+            column.primary_key and len(column.table.primary_key.columns) == 1
+        )
+        if not (is_sole_primary_key or has_unique_constraint([column])):
             return []
         if column_type.length is not None and column_type.length < HEX_LENGTH:
             return []
-        matching_fraction = _sample_hex_looking_fraction(column, engine)
+        matching_fraction = sampled_match_fraction(column, engine, HEX_PATTERN)
         if matching_fraction is None or matching_fraction < MIN_MATCHING_FRACTION:
             return []
         return [HexProposer()]
