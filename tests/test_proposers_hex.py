@@ -1,4 +1,4 @@
-"""Unit tests for the hex-string proposer (e.g. 32-byte hashes as 64 hex chars)."""
+"""Unit tests for the hex-string proposer."""
 
 import re
 import secrets
@@ -15,7 +15,7 @@ from sqlalchemy import (
     create_engine,
 )
 
-from datafaker.proposers.hex import HEX_LENGTH, HexProposer, HexProposerFactory
+from datafaker.proposers.hex import HexProposer, HexProposerFactory
 from tests.utils import DatafakerTestCase
 
 HEX_64 = re.compile(r"^[0-9a-f]{64}$")
@@ -27,7 +27,7 @@ def _hashes(count: int) -> list[str]:
 
 
 class HexProposerFactoryUnitTests(DatafakerTestCase):
-    """Tests for ``HexProposerFactory``: when is a column recognised as hex?"""
+    """When is a column recognised as hex"""
 
     def setUp(self) -> None:
         """Set up an in-memory engine the factory can actually query."""
@@ -37,7 +37,7 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
         self.factory = HexProposerFactory()
 
     def _make_real_table(self, *columns: Column, name: str = "t") -> Table:
-        """Build and physically create a table, for tests that insert real rows."""
+        """Build and physically create a table."""
         table = Table(name, self.metadata, *columns)
         self.metadata.create_all(self.engine)
         return table
@@ -56,26 +56,22 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
     def _assert_not_proposed(self, column: Column) -> None:
         self.assertEqual(self.factory.get_proposers([column], self.engine), [])
 
-    def test_hex_length_is_64(self) -> None:
-        """The proposer is for 32-byte values written as 64 hex characters."""
-        self.assertEqual(HEX_LENGTH, 64)
-
     # -- Columns that should be recognised ----------------------------------
 
     def test_unique_column_with_hashes_is_proposed(self) -> None:
-        """A's case: a unique VARCHAR(64) of lowercase 64-char hex is proposed."""
+        """A unique VARCHAR(64) of lowercase 64-char hex."""
         table = self._make_real_table(Column("h", String(64), unique=True))
         self._insert(table, table.c.h, _hashes(20))
         self._assert_proposed(table.c.h)
 
     def test_primary_key_with_hashes_is_proposed(self) -> None:
-        """A primary key is unique too, so it is proposed."""
+        """A primary key is unique."""
         table = self._make_real_table(Column("h", String(64), primary_key=True))
         self._insert(table, table.c.h, _hashes(20))
         self._assert_proposed(table.c.h)
 
     def test_unique_index_with_hashes_is_proposed(self) -> None:
-        """Uniqueness from a unique index (not a constraint) also counts."""
+        """Uniqueness from a unique index."""
         table = Table("t", self.metadata, Column("h", String(64)))
         Index("ix_t_h", table.c.h, unique=True)
         self.metadata.create_all(self.engine)
@@ -83,19 +79,19 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
         self._assert_proposed(table.c.h)
 
     def test_unconstrained_length_column_is_proposed(self) -> None:
-        """A length-less String (e.g. Snowflake's plain VARCHAR) is judged by content."""
+        """A length-less String is judged by content."""
         table = self._make_real_table(Column("h", String(), unique=True))
         self._insert(table, table.c.h, _hashes(20))
         self._assert_proposed(table.c.h)
 
     def test_a_few_malformed_values_are_tolerated(self) -> None:
-        """At least 90% of the sample matching is enough."""
+        """At least 90% of the sample matching."""
         table = self._make_real_table(Column("h", String(64), unique=True))
         self._insert(table, table.c.h, _hashes(18) + ["not-a-hash-1", "not-a-hash-2"])
         self._assert_proposed(table.c.h)
 
     def test_nulls_are_ignored_when_sampling(self) -> None:
-        """Only non-null values are sampled, so nulls don't stop recognition."""
+        """Only non-null values are sampled."""
         table = self._make_real_table(Column("h", String(64), unique=True))
         self._insert(table, table.c.h, _hashes(20) + [None] * 30)
         self._assert_proposed(table.c.h)
@@ -103,7 +99,7 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
     # -- Columns that should not be recognised -------------------------------
 
     def test_non_unique_column_is_not_proposed(self) -> None:
-        """Without a uniqueness guarantee, the same hash may repeat (e.g. one
+        """Without a uniqueness guarantee, the same hash may repeat (for example one
         patient with many rows), which random unique values would lose."""
         table = self._make_real_table(Column("h", String(64)))
         repeated = _hashes(5) * 4
@@ -112,7 +108,7 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
 
     def test_part_of_composite_primary_key_is_not_proposed(self) -> None:
         """Only the combination of a composite primary key is unique, so the
-        hash column alone may repeat (e.g. one file for many patients)."""
+        hash column alone may repeat (one file for many patients)."""
         table = self._make_real_table(
             Column("patient_id", Integer, primary_key=True),
             Column("h", String(64), primary_key=True),
@@ -141,29 +137,21 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
         self._insert(child, child.c.h, values)
         self._assert_not_proposed(child.c.h)
 
-    def test_upper_case_hex_is_not_proposed(self) -> None:
-        """Only lowercase hex is recognised."""
-        table = self._make_real_table(Column("h", String(64), unique=True))
-        self._insert(table, table.c.h, [h.upper() for h in _hashes(20)])
-        self._assert_not_proposed(table.c.h)
-
-    def test_wrong_length_hex_is_not_proposed(self) -> None:
-        """Hex of another length (here 40 chars, like SHA-1) is not recognised."""
-        table = self._make_real_table(Column("h", String(64), unique=True))
-        self._insert(table, table.c.h, [secrets.token_hex(20) for _ in range(20)])
-        self._assert_not_proposed(table.c.h)
-
-    def test_32_char_hex_is_not_proposed(self) -> None:
-        """32-char hex (MD5, or UUIDs without hyphens) is left to other proposers."""
-        table = self._make_real_table(Column("h", String(32), unique=True))
-        self._insert(table, table.c.h, [secrets.token_hex(16) for _ in range(20)])
-        self._assert_not_proposed(table.c.h)
-
-    def test_non_hex_characters_are_not_proposed(self) -> None:
-        """64 characters that are not all hex digits are not recognised."""
-        table = self._make_real_table(Column("h", String(64), unique=True))
-        self._insert(table, table.c.h, [f"{i:02d}" + "g" * 62 for i in range(20)])
-        self._assert_not_proposed(table.c.h)
+    def test_values_not_matching_the_pattern_are_not_proposed(self) -> None:
+        """Only exactly 64 lowercase hex digits count."""
+        cases = {
+            "upper case": [h.upper() for h in _hashes(20)],
+            "40 chars (SHA-1)": [secrets.token_hex(20) for _ in range(20)],
+            "32 chars (MD5)": [secrets.token_hex(16) for _ in range(20)],
+            "non-hex chars": [f"{i:02d}" + "g" * 62 for i in range(20)],
+        }
+        for index, (label, values) in enumerate(cases.items()):
+            with self.subTest(label):
+                table = self._make_real_table(
+                    Column("h", String(64), unique=True), name=f"t{index}"
+                )
+                self._insert(table, table.c.h, values)
+                self._assert_not_proposed(table.c.h)
 
     def test_mostly_malformed_values_are_not_proposed(self) -> None:
         """Below 90% matching, the column is not treated as hex."""
@@ -172,17 +160,13 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
         self._assert_not_proposed(table.c.h)
 
     def test_declared_length_too_short_is_not_proposed(self) -> None:
-        """A column declared shorter than 64 cannot hold the generated values.
-
-        SQLite does not enforce VARCHAR lengths, so this stores real 64-char
-        hashes: only the declared length can rule the column out.
-        """
+        """A column declared shorter than 64 cannot hold the generated values."""
         table = self._make_real_table(Column("h", String(40), unique=True))
         self._insert(table, table.c.h, _hashes(20))
         self._assert_not_proposed(table.c.h)
 
     def test_empty_table_is_not_proposed(self) -> None:
-        """With no rows to sample there is nothing to recognise."""
+        """Empty table."""
         table = self._make_real_table(Column("h", String(64), unique=True))
         self._assert_not_proposed(table.c.h)
 
@@ -193,33 +177,36 @@ class HexProposerFactoryUnitTests(DatafakerTestCase):
         self._assert_not_proposed(table.c.h)
 
     def test_multi_column_is_not_proposed(self) -> None:
-        """Proposals for several columns at once are out of scope."""
+        """One hex value per row can't fill several merged columns."""
         table = self._make_real_table(
             Column("a", String(64), unique=True),
             Column("b", String(64), unique=True),
         )
+        with self.engine.begin() as connection:
+            connection.execute(
+                table.insert(),
+                [{"a": a, "b": b} for a, b in zip(_hashes(20), _hashes(20))],
+            )
         proposers = self.factory.get_proposers([table.c.a, table.c.b], self.engine)
         self.assertEqual(proposers, [])
 
 
 class HexProposerUnitTests(DatafakerTestCase):
-    """Tests for ``HexProposer``: what it generates and what it records."""
+    """Tests for what ``HexProposer`` generates and what it records."""
 
     def setUp(self) -> None:
         """Make a proposer to test."""
         super().setUp()
         self.proposer = HexProposer()
 
-    def test_uses_mimesis_token_hex(self) -> None:
-        """config.yaml gets Mimesis's token_hex, whose default is 32 bytes."""
+    def test_config_output(self) -> None:
+        """Check what is written to config.yaml and how the proposer is ranked."""
         self.assertEqual(
             self.proposer.function_name(), "generic.cryptographic.token_hex"
         )
-
-    def test_records_nothing_from_the_real_data(self) -> None:
-        """No arguments and no summary statistics: nothing real is stored."""
         self.assertEqual(self.proposer.nominal_kwargs(), {})
         self.assertEqual(self.proposer.actual_kwargs(), {})
+        self.assertTrue(self.proposer.guarantees_fresh_uniqueness())
 
     def test_generated_values_are_64_lowercase_hex(self) -> None:
         """Every generated value has the same shape as the real ones."""
@@ -228,22 +215,12 @@ class HexProposerUnitTests(DatafakerTestCase):
         for value in values:
             self.assertRegex(value, HEX_64)
 
-    def test_generated_values_do_not_repeat(self) -> None:
-        """Values are random enough that they never collide in practice."""
-        values = self.proposer.generate_data(1000)
-        self.assertEqual(len(set(values)), 1000)
-
-    def test_guarantees_fresh_uniqueness(self) -> None:
-        """Marked as unique, so it can be recommended for unique columns."""
-        self.assertTrue(self.proposer.guarantees_fresh_uniqueness())
-
 
 class HexProposerScenarioTests(DatafakerTestCase):
-    """A's original problem: a unique hash column with more than 500 rows."""
+    """A unique hash column with more than 500 rows."""
 
     def test_more_rows_than_choice_can_handle(self) -> None:
-        """600 rows in a unique hash column: proposed, and the generated values
-        can all be inserted into a table with the same unique constraint."""
+        """600 generated hashes all fit in a unique column."""
         engine = create_engine("sqlite:///:memory:")
         metadata = MetaData()
         source = Table("source", metadata, Column("h", String(64), unique=True))
