@@ -124,15 +124,6 @@ class FlexibleIdentifierProposerFactory(ProposerFactory):
         if column.foreign_keys:
             return []
 
-        single_column_unique = any(
-            isinstance(constraint, UniqueConstraint)
-            and len(constraint.columns) == 1
-            and column.name in constraint.columns
-            for constraint in column.table.constraints
-        )
-        if not (column.primary_key or column.unique or single_column_unique):
-            return []
-
         column_type = get_column_type(column)
         if isinstance(column_type, String):
             sampled_values = _sample_identifier_values(column, engine)

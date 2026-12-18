@@ -7,7 +7,7 @@ from sqlalchemy import MetaData
 from datafaker.proposers.base import (
     ConstantProposerFactory,
     MultiProposerFactory,
-    ProposerFactory,
+    ProposerFactory,í
 )
 from datafaker.proposers.choice import ChoiceProposerFactory
 from datafaker.proposers.continuous import (

@@ -1,7 +1,7 @@
 FROM python:3.13.3-alpine3.22
 ENV SHELL=/bin/bash
 ENV HOME=/
-RUN apk add bash poetry build-base
+RUN apk add --no-cache bash poetry build-base postgresql-dev
 WORKDIR /app
 ADD pyproject.toml poetry.lock /app/
 RUN mkdir /pypoetry
