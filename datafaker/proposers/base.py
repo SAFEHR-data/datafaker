@@ -502,7 +502,6 @@ class ConstantProposerFactory(ProposerFactory):
         return []
 
 
-@staticmethod
 def has_unique_constraint(columns: list[Column]) -> bool:
     """Whether exactly this column set is covered by a UNIQUE constraint/index."""
     if not columns:
