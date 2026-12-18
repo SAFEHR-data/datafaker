@@ -187,13 +187,13 @@ class Condition_OccurrenceGenerator(TableGenerator):
             if "condition_end_datetime" in columns_to_generate:
                 result["condition_end_datetime"] = generic.datetime.datetime()
             if "condition_occurrence_id" in columns_to_generate:
-                result[
-                    "condition_occurrence_id"
-                ] = generic.column_value_provider.increment(
-                    db_connection=dst_db_conn,
-                    column=metadata.tables["condition_occurrence"].columns[
-                        "condition_occurrence_id"
-                    ],
+                result["condition_occurrence_id"] = (
+                    generic.column_value_provider.increment(
+                        db_connection=dst_db_conn,
+                        column=metadata.tables["condition_occurrence"].columns[
+                            "condition_occurrence_id"
+                        ],
+                    )
                 )
             if "condition_source_concept_id" in columns_to_generate:
                 result["condition_source_concept_id"] = generic.numeric.integer_number()
@@ -228,12 +228,12 @@ class Condition_OccurrenceGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
                 )
             if "visit_occurrence_id" in columns_to_generate:
-                result[
-                    "visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             columns_to_generate = set()
         return result
@@ -441,12 +441,12 @@ class Device_ExposureGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
                 )
             if "visit_occurrence_id" in columns_to_generate:
-                result[
-                    "visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             columns_to_generate = set()
         return result
@@ -634,12 +634,12 @@ class Drug_ExposureGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
                 )
             if "visit_occurrence_id" in columns_to_generate:
-                result[
-                    "visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             columns_to_generate = set()
         return result
@@ -723,9 +723,9 @@ class Episode_EventGenerator(TableGenerator):
         )
         while columns_to_generate:
             if "episode_event_field_concept_id" in columns_to_generate:
-                result[
-                    "episode_event_field_concept_id"
-                ] = generic.numeric.integer_number()
+                result["episode_event_field_concept_id"] = (
+                    generic.numeric.integer_number()
+                )
             if "episode_id" in columns_to_generate:
                 result["episode_id"] = generic.column_value_provider.column_value(
                     dst_db_conn, metadata.tables["episode"], "episode_id"
@@ -817,9 +817,9 @@ class MeasurementGenerator(TableGenerator):
                     column=metadata.tables["measurement"].columns["measurement_id"],
                 )
             if "measurement_source_concept_id" in columns_to_generate:
-                result[
-                    "measurement_source_concept_id"
-                ] = generic.numeric.integer_number()
+                result["measurement_source_concept_id"] = (
+                    generic.numeric.integer_number()
+                )
             if "measurement_source_value" in columns_to_generate:
                 result["measurement_source_value"] = generic.person.password(length=50)
             if "measurement_time" in columns_to_generate:
@@ -855,12 +855,12 @@ class MeasurementGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
                 )
             if "visit_occurrence_id" in columns_to_generate:
-                result[
-                    "visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             columns_to_generate = set()
         return result
@@ -986,12 +986,12 @@ class NoteGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
                 )
             if "visit_occurrence_id" in columns_to_generate:
-                result[
-                    "visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             columns_to_generate = set()
         return result
@@ -1106,9 +1106,9 @@ class ObservationGenerator(TableGenerator):
                     column=metadata.tables["observation"].columns["observation_id"],
                 )
             if "observation_source_concept_id" in columns_to_generate:
-                result[
-                    "observation_source_concept_id"
-                ] = generic.numeric.integer_number()
+                result["observation_source_concept_id"] = (
+                    generic.numeric.integer_number()
+                )
             if "observation_source_value" in columns_to_generate:
                 result["observation_source_value"] = generic.person.password(length=50)
             if "observation_type_concept_id" in columns_to_generate:
@@ -1140,12 +1140,12 @@ class ObservationGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
                 )
             if "visit_occurrence_id" in columns_to_generate:
-                result[
-                    "visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             columns_to_generate = set()
         return result
@@ -1174,13 +1174,13 @@ class Observation_PeriodGenerator(TableGenerator):
             if "observation_period_end_date" in columns_to_generate:
                 result["observation_period_end_date"] = generic.datetime.date()
             if "observation_period_id" in columns_to_generate:
-                result[
-                    "observation_period_id"
-                ] = generic.column_value_provider.increment(
-                    db_connection=dst_db_conn,
-                    column=metadata.tables["observation_period"].columns[
-                        "observation_period_id"
-                    ],
+                result["observation_period_id"] = (
+                    generic.column_value_provider.increment(
+                        db_connection=dst_db_conn,
+                        column=metadata.tables["observation_period"].columns[
+                            "observation_period_id"
+                        ],
+                    )
                 )
             if "observation_period_start_date" in columns_to_generate:
                 result["observation_period_start_date"] = generic.datetime.date()
@@ -1233,13 +1233,13 @@ class Payer_Plan_PeriodGenerator(TableGenerator):
             if "payer_plan_period_end_date" in columns_to_generate:
                 result["payer_plan_period_end_date"] = generic.datetime.date()
             if "payer_plan_period_id" in columns_to_generate:
-                result[
-                    "payer_plan_period_id"
-                ] = generic.column_value_provider.increment(
-                    db_connection=dst_db_conn,
-                    column=metadata.tables["payer_plan_period"].columns[
-                        "payer_plan_period_id"
-                    ],
+                result["payer_plan_period_id"] = (
+                    generic.column_value_provider.increment(
+                        db_connection=dst_db_conn,
+                        column=metadata.tables["payer_plan_period"].columns[
+                            "payer_plan_period_id"
+                        ],
+                    )
                 )
             if "payer_plan_period_start_date" in columns_to_generate:
                 result["payer_plan_period_start_date"] = generic.datetime.date()
@@ -1266,9 +1266,9 @@ class Payer_Plan_PeriodGenerator(TableGenerator):
             if "stop_reason_concept_id" in columns_to_generate:
                 result["stop_reason_concept_id"] = generic.numeric.integer_number()
             if "stop_reason_source_concept_id" in columns_to_generate:
-                result[
-                    "stop_reason_source_concept_id"
-                ] = generic.numeric.integer_number()
+                result["stop_reason_source_concept_id"] = (
+                    generic.numeric.integer_number()
+                )
             if "stop_reason_source_value" in columns_to_generate:
                 result["stop_reason_source_value"] = generic.person.password(length=50)
             columns_to_generate = set()
@@ -1401,13 +1401,13 @@ class Procedure_OccurrenceGenerator(TableGenerator):
             if "procedure_datetime" in columns_to_generate:
                 result["procedure_datetime"] = generic.datetime.datetime()
             if "procedure_occurrence_id" in columns_to_generate:
-                result[
-                    "procedure_occurrence_id"
-                ] = generic.column_value_provider.increment(
-                    db_connection=dst_db_conn,
-                    column=metadata.tables["procedure_occurrence"].columns[
-                        "procedure_occurrence_id"
-                    ],
+                result["procedure_occurrence_id"] = (
+                    generic.column_value_provider.increment(
+                        db_connection=dst_db_conn,
+                        column=metadata.tables["procedure_occurrence"].columns[
+                            "procedure_occurrence_id"
+                        ],
+                    )
                 )
             if "procedure_source_concept_id" in columns_to_generate:
                 result["procedure_source_concept_id"] = generic.numeric.integer_number()
@@ -1426,12 +1426,12 @@ class Procedure_OccurrenceGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
                 )
             if "visit_occurrence_id" in columns_to_generate:
-                result[
-                    "visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             columns_to_generate = set()
         return result
@@ -1561,10 +1561,10 @@ class Visit_DetailGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["person"], "person_id"
                 )
             if "preceding_visit_detail_id" in columns_to_generate:
-                result[
-                    "preceding_visit_detail_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
+                result["preceding_visit_detail_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn, metadata.tables["visit_detail"], "visit_detail_id"
+                    )
                 )
             if "provider_id" in columns_to_generate:
                 result["provider_id"] = generic.column_value_provider.column_value(
@@ -1596,16 +1596,16 @@ class Visit_DetailGenerator(TableGenerator):
             if "visit_detail_start_datetime" in columns_to_generate:
                 result["visit_detail_start_datetime"] = generic.datetime.datetime()
             if "visit_detail_type_concept_id" in columns_to_generate:
-                result[
-                    "visit_detail_type_concept_id"
-                ] = generic.numeric.integer_number()
+                result["visit_detail_type_concept_id"] = (
+                    generic.numeric.integer_number()
+                )
             if "visit_occurrence_id" in columns_to_generate:
-                result[
-                    "visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             columns_to_generate = set()
         return result
@@ -1664,12 +1664,12 @@ class Visit_OccurrenceGenerator(TableGenerator):
                     dst_db_conn, metadata.tables["person"], "person_id"
                 )
             if "preceding_visit_occurrence_id" in columns_to_generate:
-                result[
-                    "preceding_visit_occurrence_id"
-                ] = generic.column_value_provider.column_value(
-                    dst_db_conn,
-                    metadata.tables["visit_occurrence"],
-                    "visit_occurrence_id",
+                result["preceding_visit_occurrence_id"] = (
+                    generic.column_value_provider.column_value(
+                        dst_db_conn,
+                        metadata.tables["visit_occurrence"],
+                        "visit_occurrence_id",
+                    )
                 )
             if "provider_id" in columns_to_generate:
                 result["provider_id"] = generic.column_value_provider.column_value(

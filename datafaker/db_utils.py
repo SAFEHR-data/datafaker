@@ -128,9 +128,9 @@ def get_dialect(dsn: str) -> sqlalchemy.engine.interfaces.Dialect:
     """Get the SQLAlchemy dialect from a DSN string."""
     url = sqlalchemy.engine.make_url(dsn)
     backend = url.get_backend_name()
-    dialect_cls: type[
-        sqlalchemy.engine.interfaces.Dialect
-    ] = sqlalchemy.dialects.registry.load(backend)
+    dialect_cls: type[sqlalchemy.engine.interfaces.Dialect] = (
+        sqlalchemy.dialects.registry.load(backend)
+    )
     url.get_backend_name()
     return dialect_cls()
 
