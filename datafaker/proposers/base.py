@@ -8,12 +8,13 @@ from typing import Any
 
 import mimesis
 import mimesis.locales
-from sqlalchemy import Column, Engine, Join, Table, func, select
+from sqlalchemy import Column, Engine, Join, Table, UniqueConstraint, func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import aliased
 from sqlalchemy.types import Integer, Numeric, String, TypeEngine
 from typing_extensions import Self
 
-from datafaker.dialects import StdDev
+from datafaker.dialects import StdDev, random_sample
 from datafaker.providers import DistributionProvider
 from datafaker.utils import T, logger
 
@@ -499,3 +500,39 @@ class ConstantProposerFactory(ProposerFactory):
         if isinstance(c_type, Integer):
             return [ConstantProposer(0)]
         return []
+
+
+def has_unique_constraint(columns: list[Column]) -> bool:
+    """Whether exactly this column set is covered by a UNIQUE constraint/index."""
+    if not columns:
+        return False
+    table = columns[0].table
+    column_set = set(columns)
+    for constraint in table.constraints:
+        if (
+            isinstance(constraint, UniqueConstraint)
+            and set(constraint.columns) == column_set
+        ):
+            return True
+    for index in table.indexes:
+        if index.unique and set(index.columns) == column_set:
+            return True
+    return False
+
+
+def sampled_match_fraction(
+    column: Column, engine: Engine, pattern: re.Pattern[str], sample_size: int = 20
+) -> float | None:
+    """Return the fraction of a random sample of non-null values matching ``pattern``.
+
+    :return: The fraction in [0, 1], or None if nothing could be sampled.
+    """
+    try:
+        stmt = random_sample(select(column).where(column.isnot(None)), sample_size)
+        with engine.connect() as connection:
+            values = [row[0] for row in connection.execute(stmt)]
+    except SQLAlchemyError:
+        return None
+    if not values:
+        return None
+    return sum(1 for v in values if pattern.match(str(v))) / len(values)

@@ -15,12 +15,15 @@ import uuid as uuid_lib
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import Column, Engine, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import Column, Engine
 from sqlalchemy.types import String, Uuid
 
-from datafaker.dialects import Random
-from datafaker.proposers.base import Proposer, ProposerFactory, get_column_type
+from datafaker.proposers.base import (
+    Proposer,
+    ProposerFactory,
+    get_column_type,
+    sampled_match_fraction,
+)
 
 # Canonical textual UUID lengths: 36 characters with hyphens (the standard
 # representation, e.g. "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"), or 32 without hyphen.
@@ -40,30 +43,6 @@ SAMPLE_SIZE = 20
 # column can have a handful of legacy/malformed values without that meaning
 # the column as a whole isn't a UUID column.
 MIN_MATCHING_FRACTION = 0.9
-
-
-def _sample_uuid_looking_fraction(column: Column, engine: Engine) -> float | None:
-    """Sample real values from ``column`` and return the fraction that look like UUIDs.
-
-    :return: The matching fraction in [0, 1], or None if no real (non-null)
-        values could be sampled at all (e.g. an empty table), in which case
-        the caller should fall back to a metadata-only heuristic instead.
-    """
-    try:
-        stmt = (
-            select(column)
-            .where(column.isnot(None))
-            .order_by(Random())
-            .limit(SAMPLE_SIZE)
-        )
-        with engine.connect() as connection:
-            values = [row[0] for row in connection.execute(stmt)]
-    except SQLAlchemyError:
-        return None
-    if not values:
-        return None
-    matches = sum(1 for value in values if UUID_PATTERN.match(str(value)))
-    return matches / len(values)
 
 
 class UuidProposer(Proposer):
@@ -124,7 +103,7 @@ class UuidProposerFactory(ProposerFactory):
             return [UuidProposer()]
         if not (column.primary_key and isinstance(column_type, String)):
             return []
-        matching_fraction = _sample_uuid_looking_fraction(column, engine)
+        matching_fraction = sampled_match_fraction(column, engine, UUID_PATTERN)
         # Prefer sampled data over column length: an unrelated natural key can
         # coincidentally share a UUID's length, and a Snowflake VARCHAR/STRING
         # column declared with no explicit length can still hold real UUIDs.

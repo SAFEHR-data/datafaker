@@ -16,10 +16,6 @@ from datafaker.proposers.base import (
 )
 from datafaker.providers import DistributionProvider
 
-# How many distinct values can we have before we consider a
-# choice distribution to be infeasible?
-MAXIMUM_CHOICES = 500
-
 dist_gen = DistributionProvider()
 generic = mimesis.Generic(locale=mimesis.locales.Locale.EN_GB)
 
