@@ -377,13 +377,11 @@ class MsSqlTestDb(TestDatabaseBase):
         ) as conn:
             conn.execute("USE master")
             for db_name in db_names:
-                conn.execute(
-                    f"""IF DB_ID('{db_name}') IS NOT NULL
+                conn.execute(f"""IF DB_ID('{db_name}') IS NOT NULL
 BEGIN
     ALTER DATABASE [{db_name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
     DROP DATABASE [{db_name}];
-END"""
-                )
+END""")
             for ex in execs:
                 sql = ex.strip()
                 if sql:
