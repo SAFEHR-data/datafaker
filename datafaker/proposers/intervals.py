@@ -25,7 +25,7 @@ def _set_roles_for_column(
     out: dict[str, list[RelatedColumn]],
     fk: ForeignKeyRelationship | None,
     column: Column,
-    columns_config: Mapping,
+    columns_config: dict[str, list[str]],
 ) -> None:
     """
     Set new entries in ``out`` based on the roles ``column`` has.
@@ -37,7 +37,7 @@ def _set_roles_for_column(
     :param columns_config: The ``tables: <table-name>: columns:`` section
         of the ``config.yaml`` file.
     """
-    roles: list[Any] = get_property(columns_config, [column.name, "roles"], [])
+    roles: list[Any] = get_property(columns_config, column.name, [])
     for role in roles:
         rc = RelatedColumn(column, fk)
         if role not in out:
@@ -47,7 +47,7 @@ def _set_roles_for_column(
 
 
 def _get_all_relative_roles(
-    config: Mapping,
+    roles: dict[str, dict[str, list[str]]],
     column: Column,
 ) -> dict[str, list[RelatedColumn]]:
     """
@@ -61,9 +61,8 @@ def _get_all_relative_roles(
         has the required role.
     """
     table = column.table
-    tables_config: dict[str, Any] = get_property(config, "tables", {})
     columns_config: dict[str, Any] = get_property(
-        tables_config, [str(table.name), "columns"], {}
+        roles, str(table.name), {}
     )
     role_to_fk_columns: dict[str, list[RelatedColumn]] = {}
     for col in table.columns:
@@ -71,7 +70,7 @@ def _get_all_relative_roles(
         # look for roles in related tables
         if (fk_relationship := make_foreign_key_relationship(col)) is not None:
             ft_conf: dict[str, Any] = get_property(
-                tables_config, [fk_relationship.target_table_name(), "columns"], {}
+                roles, fk_relationship.target_table_name(), {}
             )
             for fcol in fk_relationship.target_table().columns:
                 _set_roles_for_column(
@@ -131,7 +130,7 @@ def _not_copying_incompatible_fk(column: Column, fk_col: RelatedColumn) -> bool:
 
 
 def _get_roles(
-    config: Mapping,
+    roles: dict[str, dict[str, list[str]]],
     column: Column,
     role_name: str,
 ) -> list[RelatedColumn]:
@@ -146,7 +145,7 @@ def _get_roles(
       foreign key, non-foreign keys if ``column`` is a foreign key
       or foreign keys if ``column`` is a foreign key to a different table.
     """
-    roles = _get_all_relative_roles(config, column)
+    roles = _get_all_relative_roles(roles, column)
     if role_name not in roles:
         return []
     return [
@@ -367,7 +366,7 @@ class DateAfterProposer(Proposer):
         :return: Each pair consists of an anchor and the generated datetime.
         """
         anchor = self._anchor_related.target
-        query = select(anchor).select_from(anchor.table)
+        query = select(anchor).select_from(anchor.table).where(anchor.is_not(None))
         query = random_sample(query, count)
         with self._engine.connect() as conn:
             anchors = conn.execute(query).scalars().all()
@@ -390,11 +389,15 @@ def is_date_time_type(t: TypeEngine):
 class DateAfterProposerFactory(ProposerFactory):
     """Makes proposers for dates after another anchor date."""
 
-    def __init__(self, config: Mapping, metadata: MetaData):
+    def __init__(
+        self,
+        metadata: MetaData,
+        roles: dict[str, dict[str, list[str]]],
+    ):
         """Initialize ``DateAfterProposerFactory``."""
         super().__init__()
-        self._config = config
         self._metadata = metadata
+        self._roles = roles
 
     def _make_date_after_proposers(
         self,
@@ -431,7 +434,7 @@ class DateAfterProposerFactory(ProposerFactory):
         ct = get_column_type(column)
         if not is_date_time_type(ct):
             return []
-        other_start_columns = _get_roles(self._config, column, "start")
+        other_start_columns = _get_roles(self._roles, column, "start")
         return [
             prop
             for anchor in other_start_columns
@@ -534,11 +537,15 @@ class CopyProposer(Proposer):
 class CopyProposerFactory(ProposerFactory):
     """Proposer that proposes copying another column."""
 
-    def __init__(self, config: Mapping, metadata: MetaData):
+    def __init__(
+        self,
+        metadata: MetaData,
+        roles: dict[str, dict[str, list[str]]],
+    ):
         """Initialize ``CopyProposerFactory``."""
         super().__init__()
-        self._config = config
         self._metadata = metadata
+        self._roles = roles
 
     def make_copy_fk_proposers(
         self, engine: Engine, column: Column, anchor: RelatedColumn
@@ -565,7 +572,7 @@ class CopyProposerFactory(ProposerFactory):
         if len(columns) != 1:
             return []
         column = columns[0]
-        source_cols = _get_roles(self._config, column, "source")
+        source_cols = _get_roles(self._roles, column, "source")
         other_source_columns = [
             source_col
             for source_col in source_cols

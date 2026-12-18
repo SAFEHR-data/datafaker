@@ -90,6 +90,22 @@ class ConfigureGeneratorsWithSrc2Tests(GeneratesDBTestCase):
         )
         self.assertAlmostEqual(src_result.sd, dst_result.sd, delta=src_result.sd * 0.5)
 
+    def test_null_start(self) -> None:
+        """Test that a NULL in a column with role 'start' does not cause a crash."""
+        with self._get_cmd({}) as gc:
+            gc.do_next("hospital_visit.visit_end")
+            gc.do_role("set start")
+            gc.do_next("visit_start")
+            gc.reset()
+            gc.do_propose("all")
+            proposals = gc.get_proposals()
+            provider_name = (
+                "generic.anchored_provider.normal_date [anchored to visit_end]"
+            )
+            self.assert_str_in(provider_name, proposals.keys())
+            gc.reset()
+            gc.do_compare(str(proposals[provider_name][0]))
+
 
 class ConfigureGeneratorsWithSrc2DuckDbTests(
     DuckDbMixin, ConfigureGeneratorsWithSrc2Tests

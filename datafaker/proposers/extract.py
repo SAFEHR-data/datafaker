@@ -127,10 +127,9 @@ class DateExtractProposer(DateComponentExtractProposer):
 class DateComponentExtractProposerFactory(ProposerFactory):
     """Makes proposers for extracting a component from a datetime."""
 
-    def __init__(self, config: Mapping, metadata: MetaData):
+    def __init__(self, metadata: MetaData):
         """Initialize ``DateAfterProposerFactory``."""
         super().__init__()
-        self._config = config
         self._metadata = metadata
 
     def get_proposers(

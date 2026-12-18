@@ -34,7 +34,11 @@ from datafaker.proposers.sequence import IncrementProposerFactory
 from datafaker.proposers.uuid import UuidProposerFactory
 
 
-def everything_factory(config: Mapping, metadata: MetaData) -> ProposerFactory:
+def everything_factory(
+    config: Mapping,
+    metadata: MetaData,
+    roles: dict[str, dict[str, list[str]]],
+) -> ProposerFactory:
     """
     Get a factory that encapsulates all the other factories.
 
@@ -57,9 +61,9 @@ def everything_factory(config: Mapping, metadata: MetaData) -> ProposerFactory:
         MultivariateLogNormalProposerFactory(),
         NullPartitionedNormalProposerFactory(config, metadata),
         NullPartitionedLogNormalProposerFactory(config, metadata),
-        DateAfterProposerFactory(config, metadata),
-        CopyProposerFactory(config, metadata),
-        DateComponentExtractProposerFactory(config, metadata),
+        DateAfterProposerFactory(metadata, roles),
+        CopyProposerFactory(metadata, roles),
+        DateComponentExtractProposerFactory(metadata),
         IncrementProposerFactory(),
         UuidProposerFactory(),
     )

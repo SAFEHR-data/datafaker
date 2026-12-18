@@ -93,7 +93,7 @@ class DuckDbProposerQueriesUnitTests(DatafakerTestCase):
         tab.append_column(col_int)
         tab.append_column(col_time)
         tab.append_column(col_name)
-        factory = everything_factory({}, metadata)
+        factory = everything_factory({}, metadata, {})
         columnss: list[list[Column]] = [
             [col_real],
             [col_int],

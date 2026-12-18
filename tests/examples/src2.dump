@@ -42,8 +42,8 @@ ALTER TABLE public.concept_type OWNER TO postgres;
 CREATE TABLE public.hospital_visit (
     hospital_visit_id bigint NOT NULL,
     person_id integer NOT NULL,
-    visit_start date NOT NULL,
-    visit_end date NOT NULL,
+    visit_start date,
+    visit_end date,
     visit_type_concept_id integer NOT NULL
 );
 
@@ -140,7 +140,7 @@ INSERT INTO public.concept_type VALUES (3, '', 2, NULL);
 INSERT INTO public.hospital_visit VALUES (1, 19, '1985-01-08 04:05:06+00:00', '1985-01-10 08:07:06+00:00', 23);
 INSERT INTO public.hospital_visit VALUES (2, 11, '1990-01-08 04:05:06+00:00', '1990-01-11 03:04:16+00:00', 23);
 INSERT INTO public.hospital_visit VALUES (3, 13, '1991-01-08 04:05:06+00:00', '1991-01-10 12:13:14+00:00', 23);
-INSERT INTO public.hospital_visit VALUES (4, 5, '1994-01-08 04:05:06+00:00', '1994-01-11 02:34:56+00:00', 23);
+INSERT INTO public.hospital_visit VALUES (4, 5, '1994-01-08 04:05:06+00:00', NULL, 23);
 INSERT INTO public.hospital_visit VALUES (5, 17, '1999-01-08 04:05:06+00:00', '1999-01-10 14:15:16+00:00', 23);
 
 

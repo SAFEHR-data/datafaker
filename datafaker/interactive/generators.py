@@ -808,6 +808,17 @@ information about the columns in the current table. Use 'peek',
             self._get_column_names(),
         )
 
+    def _get_roles(self) -> dict[str, dict[str, list[str]]]:
+        return {
+            table_name: {
+                column_name: [
+                    role.value for role in entry.new
+                ]
+                for column_name, entry in table_dict.items()
+            }
+            for table_name, table_dict in self.roles.items()
+        }
+
     def _get_proposer_proposals(self) -> list[Proposer]:
         """
         Get a list of acceptable proposers, sorted by name.
@@ -818,7 +829,11 @@ information about the columns in the current table. Use 'peek',
         """
         if not self._proposers_valid() or self.proposers is None:
             columns = self._column_metadata()
-            props = everything_factory(self.config, self.metadata).get_proposers(
+            props = everything_factory(
+                self.config,
+                self.metadata,
+                self._get_roles(),
+            ).get_proposers(
                 columns, self.sync_engine
             )
             sorted_props = sorted(props, key=lambda g: g.name())
