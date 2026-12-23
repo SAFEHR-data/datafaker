@@ -16,7 +16,8 @@ classifiers = [
 requires-python = ">=3.11,<3.15"
 urls = { Homepage = "https://github.com/SAFEHR-data/datafaker" }
 dependencies = [
-    "pydantic[dotenv]>=1.10.2",
+    "pydantic[dotenv]>2",
+    "pydantic-settings",
     "pyodbc>=5.0.0,<6.0.0",
     "aioodbc>=0.5.0,<0.6.0",
     "sqlalchemy-utils>=0.41.2,<0.42.0",
