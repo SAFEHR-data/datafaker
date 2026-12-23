@@ -107,8 +107,6 @@ Single-column value proposers (Mimesis)
 These proposers wrap `Mimesis <https://mimesis.name/>`_ generator functions
 (``generic.*``, using the ``en_GB`` locale) that produce a plausible but
 unrelated fake value, with no reference to the real data's actual distribution.
-Fit is estimated by comparing the length (for strings) or value (for numbers) of
-generated samples against buckets built from the real column.
 
 .. list-table::
    :widths: 20 60 20
@@ -403,9 +401,10 @@ A proposal is only offered when it is safe to copy:
        and copies its value, the same way ``normal_date_fk`` looks up its
        anchor.
 
-Unlike the other proposers in this section, ``copy`` / ``copy_fk`` is never
-scored against the real data (it always reports a neutral fit) --- datafaker
-cannot tell you whether the two columns you've linked are actually always
+Unlike the other proposers in this section, ``copy`` / ``copy_fk`` is only
+scored on how the source column's values compare with this column's values
+overall, not on whether the two columns are actually equal row by row ---
+datafaker cannot tell you whether the two columns you've linked are always
 equal in the source database. Only use the ``source`` role where that
 equality genuinely holds by design (e.g. a known denormalisation); copying
 between two columns that merely happen to share a foreign key target but

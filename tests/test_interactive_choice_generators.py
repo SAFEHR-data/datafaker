@@ -1,4 +1,5 @@
-""" Tests for the configure-generators choice generators. """
+"""Tests for the configure-generators choice generators."""
+
 from collections.abc import MutableMapping
 from typing import Any
 

@@ -1,4 +1,5 @@
 """Utilities for testing."""
+
 import asyncio
 import os
 import random
@@ -376,13 +377,11 @@ class MsSqlTestDb(TestDatabaseBase):
         ) as conn:
             conn.execute("USE master")
             for db_name in db_names:
-                conn.execute(
-                    f"""IF DB_ID('{db_name}') IS NOT NULL
+                conn.execute(f"""IF DB_ID('{db_name}') IS NOT NULL
 BEGIN
     ALTER DATABASE [{db_name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
     DROP DATABASE [{db_name}];
-END"""
-                )
+END""")
             for ex in execs:
                 sql = ex.strip()
                 if sql:
@@ -762,7 +761,7 @@ class GeneratesDBTestCase(RequiresDBTestCase):
         """Set up the test case with an actual orm.yaml file."""
         super().setUp()
         # Generate the `orm.yaml` from the database
-        (self.orm_fd, self.orm_file_path) = mkstemp(".yaml", "orm_", text=True)
+        self.orm_fd, self.orm_file_path = mkstemp(".yaml", "orm_", text=True)
         with os.fdopen(self.orm_fd, "w", encoding="utf-8") as orm_fh:
             orm_fh.write(make_tables_file(self.dsn, self.schema_name, False))
         # Create a separate empty destination database
@@ -770,7 +769,7 @@ class GeneratesDBTestCase(RequiresDBTestCase):
 
     def set_configuration(self, config: Mapping[str, Any]) -> None:
         """Accepts a configuration file, writes it out."""
-        (self.config_fd, self.config_file_path) = mkstemp(".yaml", "config_", text=True)
+        self.config_fd, self.config_file_path = mkstemp(".yaml", "config_", text=True)
         with os.fdopen(self.config_fd, "w", encoding="utf-8") as config_fh:
             config_fh.write(yaml.dump(config))
 
@@ -785,9 +784,7 @@ class GeneratesDBTestCase(RequiresDBTestCase):
             make_src_stats(self.dsn, config, self.schema_name)
         )
         loop.close()
-        (self.stats_fd, self.stats_file_path) = mkstemp(
-            ".yaml", "src_stats_", text=True
-        )
+        self.stats_fd, self.stats_file_path = mkstemp(".yaml", "src_stats_", text=True)
         with os.fdopen(self.stats_fd, "w", encoding="utf-8") as stats_fh:
             stats_fh.write(yaml.dump(src_stats))
         return src_stats

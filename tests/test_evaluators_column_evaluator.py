@@ -1,4 +1,5 @@
 """Unit tests for datafaker.evaluators.column_evaluator."""
+
 from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine
 
 from datafaker.evaluators.column_evaluator import (

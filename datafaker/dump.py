@@ -1,4 +1,5 @@
 """Data dumping functions."""
+
 import csv
 import io
 from abc import ABC, abstractmethod

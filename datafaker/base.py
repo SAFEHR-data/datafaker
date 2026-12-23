@@ -1,4 +1,5 @@
 """Base table generator classes."""
+
 import gzip
 import os
 import random

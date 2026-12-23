@@ -1,4 +1,5 @@
 """Story generators for the CC HIC OMOP schema."""
+
 import datetime as dt
 from typing import Callable, Generator, Optional, Union, cast
 

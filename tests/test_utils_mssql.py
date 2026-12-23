@@ -1,4 +1,5 @@
 """Tests for MS-SQL driver support helpers in datafaker.utils."""
+
 import unittest
 from unittest.mock import MagicMock, patch
 

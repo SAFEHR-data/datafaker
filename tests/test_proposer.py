@@ -1,4 +1,5 @@
 """Unit tests for proposers."""
+
 import re
 from pathlib import Path
 from typing import Any

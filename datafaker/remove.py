@@ -1,4 +1,5 @@
 """Functions and classes to undo the operations in create.py."""
+
 from typing import Any, Mapping, Optional
 
 from sqlalchemy import MetaData, delete

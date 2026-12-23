@@ -1,6 +1,7 @@
 """Run the .rst linter via a unit test.
 
 The CLI does not allow errors to be disabled, but we can ignore them here."""
+
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
