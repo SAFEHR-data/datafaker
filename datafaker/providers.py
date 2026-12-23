@@ -5,6 +5,7 @@ import functools
 import itertools
 import math
 import random
+import re
 from collections.abc import Mapping
 from typing import Any, Callable, Generator, Optional, Union, cast
 
@@ -16,6 +17,15 @@ from sqlalchemy.sql import func, select
 
 from datafaker.dialects import random_sample
 from datafaker.utils import T, logger
+
+
+def compile_identifier_pattern(pattern: str) -> re.Pattern[str]:
+    """Compile an ``X``/``#`` ID template into a full-match regular expression."""
+    expression = "".join(
+        "[A-Za-z]" if char == "X" else "[0-9]" if char == "#" else re.escape(char)
+        for char in pattern
+    )
+    return re.compile(r"\A" + expression + r"\Z")
 
 
 class ColumnValueProvider(BaseProvider):
@@ -310,6 +320,7 @@ class DistributionProvider(BaseProvider):
         self._weighted_choice_cache: dict[
             int, tuple[list[dict[str, Any]], list[Any], list[int]]
         ] = {}
+        self._identifier_random_generators: dict[int, random.Random] = {}
 
     def uniform(self, low: float, high: float) -> float:
         """
@@ -429,6 +440,60 @@ class DistributionProvider(BaseProvider):
     def constant(self, value: T) -> T:
         """Return the same value always."""
         return value
+
+    def flexible_identifier(
+        self,
+        length: int = 8,
+        output_type: str = "string",
+        random_state: int | None = None,
+        pattern: str | None = None,
+    ) -> str | int:
+        """Generate one numeric ID, or a string ID following an optional pattern.
+
+        In a pattern, ``X`` is replaced by an uppercase letter and ``#`` by a
+        digit; all other characters are copied literally.
+        """
+        if output_type not in {"string", "int"}:
+            raise ValueError("output_type must be 'string' or 'int'")
+        if length < 1:
+            raise ValueError("length must be positive")
+        if output_type == "int" and length > 18:
+            raise ValueError("Integer IDs are limited to 18 digits")
+        if pattern is not None and output_type != "string":
+            raise ValueError("Pattern-based IDs must have output_type='string'")
+        if pattern is not None and not any(char in {"X", "#"} for char in pattern):
+            raise ValueError("pattern must contain at least one 'X' or '#'")
+        pattern_regex = (
+            compile_identifier_pattern(pattern) if pattern is not None else None
+        )
+
+        if random_state is None:
+            rng = self.random
+        else:
+            rng = self._identifier_random_generators.get(random_state)
+            if rng is None:
+                rng = random.Random(random_state)
+                self._identifier_random_generators[random_state] = rng
+
+        if pattern is not None:
+            identifier = "".join(
+                rng.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                if char == "X"
+                else rng.choice("0123456789")
+                if char == "#"
+                else char
+                for char in pattern
+            )
+            if pattern_regex is None or pattern_regex.fullmatch(identifier) is None:
+                raise RuntimeError("Generated ID does not match its pattern")
+            return identifier
+        if output_type == "int":
+            digits = str(rng.randint(1, 9))
+            digits += "".join(
+                rng.choice("0123456789") for _ in range(length - 1)
+            )
+            return int(digits)
+        return "".join(rng.choice("0123456789") for _ in range(length))
 
     def multivariate_normal_np(self, cov: dict[str, Any]) -> np.typing.NDArray:
         r"""

@@ -7,7 +7,7 @@ from sqlalchemy import MetaData
 from datafaker.proposers.base import (
     ConstantProposerFactory,
     MultiProposerFactory,
-    ProposerFactory,
+    ProposerFactory,í
 )
 from datafaker.proposers.choice import ChoiceProposerFactory
 from datafaker.proposers.continuous import (
@@ -17,6 +17,7 @@ from datafaker.proposers.continuous import (
     MultivariateNormalProposerFactory,
 )
 from datafaker.proposers.extract import DateComponentExtractProposerFactory
+from datafaker.proposers.ID import FlexibleIdentifierProposerFactory
 from datafaker.proposers.intervals import CopyProposerFactory, DateAfterProposerFactory
 from datafaker.proposers.mimesis import (
     MimesisDateProposerFactory,
@@ -62,4 +63,5 @@ def everything_factory(config: Mapping, metadata: MetaData) -> ProposerFactory:
         DateComponentExtractProposerFactory(config, metadata),
         IncrementProposerFactory(),
         UuidProposerFactory(),
+        FlexibleIdentifierProposerFactory(),
     )
